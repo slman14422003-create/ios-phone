@@ -179,6 +179,8 @@ object AppSettings {
         private set
     var silenceUnknown by mutableStateOf(false)
         private set
+    var notifColor by mutableIntStateOf(0xFF000000.toInt())
+        private set
     var quickReplies by mutableStateOf<List<String>?>(null)
         private set
     var speedDial by mutableStateOf<Map<Int, SpeedEntry>>(emptyMap())
@@ -204,6 +206,7 @@ object AppSettings {
         flashOnRing = p.getBoolean("flash_ring", false)
         incomingDisplay = p.getInt("incoming_display", 0).coerceIn(0, 1)
         silenceUnknown = p.getBoolean("silence_unknown", false)
+        notifColor = p.getInt("notif_color", 0xFF000000.toInt()) or 0xFF000000.toInt()
         quickReplies = p.getString("quick_replies", null)?.split('\u001F')?.filter { it.isNotBlank() }
         val speed = HashMap<Int, SpeedEntry>()
         for (n in 2..9) {
@@ -283,6 +286,11 @@ object AppSettings {
     fun changeIncomingDisplay(value: Int) {
         incomingDisplay = value.coerceIn(0, 1)
         edit { putInt("incoming_display", incomingDisplay) }
+    }
+
+    fun changeNotifColor(value: Int) {
+        notifColor = value or 0xFF000000.toInt()
+        edit { putInt("notif_color", notifColor) }
     }
 
     fun changeSilenceUnknown(value: Boolean) {

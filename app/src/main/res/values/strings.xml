@@ -157,6 +157,7 @@
     <string name="haptic_medium">Medium</string>
     <string name="haptic_strong">Strong</string>
     <string name="hide_no_number">Hide contacts without numbers</string>
+    <string name="notif_color">Incoming call notification color</string>
     <string name="incoming_display">Incoming call display</string>
     <string name="key_volume">Key tone volume</string>
     <string name="look_classic">Classic</string>

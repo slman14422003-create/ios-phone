@@ -423,6 +423,10 @@ fun AnswerEndScreen() {
             )
         }
         Footer(stringResource(R.string.display_footer))
+        SectionHeader(stringResource(R.string.notif_color))
+        Card {
+            ColorField(stringResource(R.string.notif_color), AppSettings.notifColor) { AppSettings.changeNotifColor(it) }
+        }
         SectionHeader(stringResource(R.string.ringtone_section))
         Card {
             NavRow(stringResource(R.string.ringtone_vibration)) {
