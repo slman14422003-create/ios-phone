@@ -64,7 +64,7 @@ fun IncomingBanner(
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 8.dp)
                     .shadow(18.dp, shape, clip = false)
-                    .background(Color(0xF21C1C1E), shape)
+                    .background(Color(0xFF1C1C1E), shape)
                     .pressable(pressedScale = 0.985f) { onExpand() }
                     .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

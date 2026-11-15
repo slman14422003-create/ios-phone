@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.content.ContentResolver
@@ -41,6 +42,7 @@ class CallService : InCallService() {
     private var torchId: String? = null
     private var autoAnswer: Runnable? = null
     private var notifiedCall: Call? = null
+    private val lookupCache = HashMap<String, LookupInfo>()
     private val silenceToken = Any()
     private val blink = object : Runnable {
         override fun run() {
@@ -54,7 +56,8 @@ class CallService : InCallService() {
         super.onCreate()
         AppSettings.init(this)
         CallManager.service = this
-        io = Executors.newSingleThreadExecutor()
+        io = Executors.newFixedThreadPool(2)
+        io?.execute { runCatching { SimManager.list(this) } }
     }
 
     override fun onDestroy() {
@@ -330,17 +333,19 @@ class CallService : InCallService() {
         val bannerShown = AppSettings.incomingDisplay == 0 && CallManager.uiVisible &&
             CallManager.calls.any { it !== call && it.state != Call.STATE_RINGING }
         if (bannerShown) return
-        val worker = io
-        if (worker == null) {
-            postIncoming(call, PhoneFormat.format(number).ifEmpty { getString(R.string.unknown) })
-            return
-        }
+        val fallback = PhoneFormat.format(number).ifEmpty { getString(R.string.unknown) }
+        val cached = lookupCache[number]
+        postIncoming(call, cached?.name ?: fallback)
+        val worker = io ?: return
         worker.execute {
-            val info = runCatching { ContactLookup.find(this, number) }.getOrNull()
+            val info = cached ?: runCatching { ContactLookup.find(this, number) }.getOrNull()
             val icon = photoIcon(info?.photo)
             main.post {
-                if (call.state == Call.STATE_RINGING) {
-                    postIncoming(call, info?.name ?: PhoneFormat.format(number).ifEmpty { getString(R.string.unknown) }, icon)
+                if (info != null) lookupCache[number] = info
+                val name = info?.name
+                val changed = name != null && name != (cached?.name ?: fallback)
+                if (call.state == Call.STATE_RINGING && notifiedCall === call && (changed || icon != null)) {
+                    postIncoming(call, name ?: fallback, icon)
                 }
             }
         }
@@ -349,8 +354,21 @@ class CallService : InCallService() {
     private fun photoIcon(photo: String?): Icon? {
         if (photo.isNullOrEmpty()) return null
         return runCatching {
-            contentResolver.openInputStream(Uri.parse(photo))?.use { BitmapFactory.decodeStream(it) }?.let { Icon.createWithBitmap(it) }
+            val uri = Uri.parse(photo)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 256 && bounds.outHeight / (sample * 2) >= 256) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.let { Icon.createWithBitmap(it) }
         }.getOrNull()
+    }
+
+    private fun surfaceColor(): Int {
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        return runCatching {
+            getColor(if (night) android.R.color.system_neutral1_800 else android.R.color.system_neutral1_100)
+        }.getOrDefault(if (night) 0xFF2B2B2E.toInt() else 0xFFF2F2F7.toInt())
     }
 
     private fun postIncoming(call: Call, name: String, icon: Icon? = null) {
@@ -388,6 +406,8 @@ class CallService : InCallService() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setColor(surfaceColor())
+            .setColorized(true)
             .setStyle(Notification.CallStyle.forIncomingCall(person, decline, answer))
             .build()
         nm.notify(NOTIFICATION_ID, notification)

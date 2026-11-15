@@ -45,6 +45,7 @@ import com.iosphone.app.telecom.CallReminder
 import com.iosphone.app.telecom.ContactLookup
 import com.iosphone.app.telecom.LookupInfo
 import com.iosphone.app.telecom.QuickReply
+import com.iosphone.app.telecom.SimInfo
 import com.iosphone.app.telecom.SimManager
 import com.iosphone.app.ui.common.CallBackdrop
 import com.iosphone.app.ui.common.pressable
@@ -84,7 +85,7 @@ fun InCallScreen(onFinish: () -> Unit, onAddCall: () -> Unit, onMessage: (String
         val n = info?.number.orEmpty()
         value = withContext(Dispatchers.IO) { ContactLookup.find(context, n) }
     }
-    val sims = remember { SimManager.list(context) }
+    val sims by produceState(emptyList<SimInfo>()) { value = withContext(Dispatchers.IO) { SimManager.list(context) } }
     val holder = remember { arrayOfNulls<Shown>(1) }
     if (info != null) {
         val label = lookup.name ?: info.displayName ?: PhoneFormat.format(info.number).ifEmpty { stringResource(R.string.unknown) }

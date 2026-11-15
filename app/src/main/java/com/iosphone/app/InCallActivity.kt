@@ -2,6 +2,7 @@ package com.iosphone.app
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.content.Context
 import android.os.Bundle
@@ -26,6 +27,8 @@ class InCallActivity : ComponentActivity() {
         AppSettings.init(this)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        window.setBackgroundDrawable(ColorDrawable(0xFF141A25.toInt()))
+        com.iosphone.app.util.SmoothDisplay.apply(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
