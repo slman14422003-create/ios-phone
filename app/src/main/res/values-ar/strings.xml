@@ -244,4 +244,5 @@
     <string name="tab_recents">الأخيرة</string>
     <string name="recents_all">الكل</string>
     <string name="no_favorites">لا توجد مفضلة</string>
+    <string name="system_colors">اتباع ألوان النظام (لوحة ألوان سامسونج)</string>
 </resources>

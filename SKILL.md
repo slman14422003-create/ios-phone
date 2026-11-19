@@ -10,6 +10,8 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - Bottom bar is the original iOS 26 floating glass pill (3 tabs: Recents, Contacts, Keypad) plus separate floating search button. User explicitly rejected a docked 5-tab bar; do not reintroduce it.
 - Voicemail screen (VoicemailScreen) still exists but has no entry point since the filter menu was removed.
 - Nickname search added (Contact.nickname, ContactsRepository, ContactSearch).
+- Incoming-call popup (CallBanner.kt) redesigned: takes color from the incoming call look (gradient of backdropColors + dim, palette text/accept/decline colors).
+- CallLook.systemColors: "Follow System Colors" toggle in Call Style > Background; uses Android/Samsung system accent palette (system_accent1/2/3) in backdropColors for both full screen and popup.
 
 ## Notes
 - Outgoing/Incoming filters were removed with the filter menu.

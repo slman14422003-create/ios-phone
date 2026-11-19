@@ -70,7 +70,16 @@ val BackdropPresets = listOf(
 
 class BackdropColors(val stops: List<Color>, val blobs: List<Color>)
 
+private fun sys(id: Int): Color =
+    Color(android.content.res.Resources.getSystem().getColor(id, null))
+
 fun backdropColors(look: CallLook): BackdropColors {
+    if (look.systemColors && android.os.Build.VERSION.SDK_INT >= 31) {
+        return BackdropColors(
+            listOf(sys(android.R.color.system_accent1_600), sys(android.R.color.system_accent2_800), sys(android.R.color.system_accent1_900)),
+            listOf(sys(android.R.color.system_accent1_300), sys(android.R.color.system_accent1_500), sys(android.R.color.system_accent3_400)),
+        )
+    }
     if (look.bg == BG_COLORS) {
         val a = Color(look.c1)
         val b = Color(look.c2)
@@ -99,7 +108,7 @@ private val noiseTile: androidx.compose.ui.graphics.ImageBitmap by lazy {
 
 @Composable
 private fun GradientLayer(look: CallLook, modifier: Modifier = Modifier) {
-    val colors = remember(look.bg, look.c1, look.c2, look.c3) { backdropColors(look) }
+    val colors = remember(look.bg, look.c1, look.c2, look.c3, look.systemColors) { backdropColors(look) }
     val phase: State<Float>? = if (look.animated) {
         rememberInfiniteTransition(label = "backdrop").animateFloat(
             initialValue = 0f,

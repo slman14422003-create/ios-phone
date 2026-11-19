@@ -177,6 +177,7 @@ fun CallStyleScreen(incoming: Boolean) {
                         }
                     },
                 )
+                ToggleRow(stringResource(R.string.system_colors), look.systemColors) { v -> cfg.update { it.copy(systemColors = v) } }
                 Spacer(Modifier.height(14.dp))
                 when {
                     look.bg >= 0 -> Row(

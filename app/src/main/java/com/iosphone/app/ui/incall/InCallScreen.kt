@@ -182,13 +182,15 @@ fun InCallScreen(onFinish: () -> Unit, onAddCall: () -> Unit, onMessage: (String
             },
         )
         CallContent(ui, act, look, palette, insets = true)
+        val bannerLook = AppSettings.incoming.look
+        val bannerPalette = remember(bannerLook) { callPalette(bannerLook) }
         IncomingBanner(
             visible = bannerMode,
+            look = bannerLook,
+            palette = bannerPalette,
             name = ringLookup.name ?: ringInfo?.displayName ?: PhoneFormat.format(ringInfo?.number.orEmpty()).ifEmpty { stringResource(R.string.unknown) },
             number = ringInfo?.number.orEmpty(),
             photo = ringLookup.photo,
-            decline = palette.decline,
-            accept = palette.accept,
             onExpand = { expanded = true },
             onDecline = { ringingCall?.let { CallManager.reject(it) } },
             onAccept = { ringingCall?.let { CallManager.answer(it) } },

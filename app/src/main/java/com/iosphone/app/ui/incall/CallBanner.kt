@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.stringResource
@@ -31,7 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.iosphone.app.R
+import com.iosphone.app.data.CallLook
 import com.iosphone.app.ui.common.Avatar
+import com.iosphone.app.ui.common.backdropColors
 import com.iosphone.app.ui.common.IosIcons
 import com.iosphone.app.ui.common.pressable
 import com.iosphone.app.ui.theme.IosType
@@ -41,11 +45,11 @@ import com.iosphone.app.util.PhoneFormat
 @Composable
 fun IncomingBanner(
     visible: Boolean,
+    look: CallLook,
+    palette: CallPalette,
     name: String,
     number: String,
     photo: String?,
-    decline: Color,
-    accept: Color,
     onExpand: () -> Unit,
     onDecline: () -> Unit,
     onAccept: () -> Unit,
@@ -58,36 +62,44 @@ fun IncomingBanner(
             enter = slideInVertically(tween(340)) { -it * 2 } + fadeIn(tween(220)),
             exit = slideOutVertically(tween(260)) { -it * 2 } + fadeOut(tween(160)),
         ) {
-            val shape = RoundedCornerShape(32.dp)
-            Row(
+            val shape = RoundedCornerShape(28.dp)
+            val stops = backdropColors(look).stops
+            val dark = Color.Black.copy(alpha = 0.28f + look.dim * 0.5f)
+            val brush = Brush.linearGradient(stops.map { it.copy(alpha = 0.97f) })
+            Box(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 8.dp)
-                    .shadow(18.dp, shape, clip = false)
-                    .background(Color(0xFF1C1C1E), shape)
-                    .pressable(pressedScale = 0.985f) { onExpand() }
-                    .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .shadow(20.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.5f))
+                    .background(brush, shape)
+                    .background(dark, shape)
+                    .border(0.5.dp, palette.fg.copy(alpha = 0.18f), shape)
+                    .pressable(pressedScale = 0.985f) { onExpand() },
             ) {
-                Avatar(name, photo, 48.dp)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    BasicText(
-                        name,
-                        style = IosType.headline.copy(color = Color.White, fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val sub = PhoneFormat.format(number)
-                    BasicText(
-                        if (sub.isNotBlank() && sub != name) sub else stringResource(R.string.mobile),
-                        style = IosType.footnote.copy(color = Color.White.copy(alpha = 0.62f)).ltr(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(name, photo, 52.dp)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        BasicText(
+                            name,
+                            style = IosType.headline.copy(color = palette.fg, fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val sub = PhoneFormat.format(number)
+                        BasicText(
+                            if (sub.isNotBlank() && sub != name) sub else stringResource(R.string.mobile),
+                            style = IosType.footnote.copy(color = palette.fgSoft).ltr(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BannerButton(IosIcons.CallEnd, palette.decline, onDecline)
+                    Spacer(Modifier.width(14.dp))
+                    BannerButton(IosIcons.Phone, palette.accept, onAccept)
                 }
-                BannerButton(IosIcons.CallEnd, decline, onDecline)
-                Spacer(Modifier.width(12.dp))
-                BannerButton(IosIcons.Phone, accept, onAccept)
             }
         }
     }
@@ -97,11 +109,11 @@ fun IncomingBanner(
 private fun BannerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(46.dp)
+            .size(50.dp)
             .pressable(pressedScale = 0.9f, onClick = onClick)
             .background(color, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Image(icon, null, Modifier.size(21.dp), colorFilter = ColorFilter.tint(Color.White))
+        Image(icon, null, Modifier.size(23.dp), colorFilter = ColorFilter.tint(Color.White))
     }
 }

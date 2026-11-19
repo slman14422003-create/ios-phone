@@ -257,4 +257,5 @@
     <string name="tab_recents">Recents</string>
     <string name="recents_all">All</string>
     <string name="no_favorites">No Favorites</string>
+    <string name="system_colors">Follow System Colors (Samsung palette)</string>
 </resources>

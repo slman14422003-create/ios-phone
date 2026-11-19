@@ -27,6 +27,7 @@ data class CallLook(
     val vignette: Float = 0.3f,
     val grain: Float = 0.1f,
     val animated: Boolean = false,
+    val systemColors: Boolean = false,
     val contactPhoto: Boolean = false,
     val textMode: Int = 0,
     val nameSize: Float = 0.45f,
@@ -60,6 +61,7 @@ private fun readLook(p: SharedPreferences, k: String): CallLook {
         vignette = f("vignette", d.vignette, 0f, 1f),
         grain = f("grain", d.grain, 0f, 1f),
         animated = p.getBoolean("${k}_animated", d.animated),
+        systemColors = p.getBoolean("${k}_system_colors", d.systemColors),
         contactPhoto = p.getBoolean("${k}_contact_photo", d.contactPhoto),
         textMode = i("text_mode", d.textMode, 0, 2),
         nameSize = f("name_size", d.nameSize, 0f, 1f),
@@ -90,6 +92,7 @@ private fun writeLook(e: SharedPreferences.Editor, k: String, l: CallLook) {
     e.putFloat("${k}_vignette", l.vignette)
     e.putFloat("${k}_grain", l.grain)
     e.putBoolean("${k}_animated", l.animated)
+    e.putBoolean("${k}_system_colors", l.systemColors)
     e.putBoolean("${k}_contact_photo", l.contactPhoto)
     e.putInt("${k}_text_mode", l.textMode)
     e.putFloat("${k}_name_size", l.nameSize)
