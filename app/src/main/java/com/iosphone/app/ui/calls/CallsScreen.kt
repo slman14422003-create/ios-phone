@@ -156,6 +156,7 @@ fun CallsScreen() {
     ) { CallsContent() }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CallsContent() {
     val context = LocalContext.current
