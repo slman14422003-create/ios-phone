@@ -110,7 +110,7 @@ import com.iosphone.app.ui.theme.IosType
 private class TabSpec(val label: Int, val icon: ImageVector, val external: Boolean = false)
 
 private val tabs = listOf(
-    TabSpec(R.string.tab_calls, Icons.Filled.AccessTime),
+    TabSpec(R.string.tab_recents, Icons.Filled.AccessTime),
     TabSpec(R.string.tab_contacts, Icons.Filled.AccountCircle, external = true),
     TabSpec(R.string.tab_keypad, Icons.Filled.Dialpad),
 )

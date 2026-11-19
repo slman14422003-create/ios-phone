@@ -241,4 +241,7 @@
     <string name="ongoing_active">اضغط للعودة إلى المكالمة</string>
     <string name="ongoing_hold">قيد الانتظار · اضغط للعودة</string>
     <string name="ongoing_dialing">جارٍ الاتصال… اضغط للعودة</string>
+    <string name="tab_recents">الأخيرة</string>
+    <string name="recents_all">الكل</string>
+    <string name="no_favorites">لا توجد مفضلة</string>
 </resources>

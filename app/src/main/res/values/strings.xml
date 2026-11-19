@@ -254,4 +254,7 @@
     <string name="ongoing_active">Tap to return to call</string>
     <string name="ongoing_hold">On hold · tap to return</string>
     <string name="ongoing_dialing">Calling… tap to return</string>
+    <string name="tab_recents">Recents</string>
+    <string name="recents_all">All</string>
+    <string name="no_favorites">No Favorites</string>
 </resources>

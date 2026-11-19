@@ -168,7 +168,7 @@ private fun CallsContent() {
     var editing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(data.pendingFilter) {
         if (data.pendingFilter >= 0) {
-            filter = data.pendingFilter
+            filter = if (data.pendingFilter == 1) 1 else 0
             data.pendingFilter = -1
         }
     }
@@ -197,20 +197,7 @@ private fun CallsContent() {
             },
         )
     }
-    val favorites = remember(data.contacts) { data.contacts.filter { it.starred && it.phones.isNotEmpty() } }
     val view = LocalView.current
-    val suggested = remember(data.calls, data.contacts, favorites) {
-        val favIds = favorites.map { it.id }.toHashSet()
-        val seen = HashSet<Long>()
-        val out = ArrayList<Pair<Contact, String>>()
-        for (pick in CallIntel.suggestions(data.calls, limit = 12)) {
-            val c = data.contactFor(pick.number) ?: continue
-            if (c.id in favIds || !seen.add(c.id)) continue
-            out.add(c to pick.number)
-            if (out.size >= 8) break
-        }
-        out
-    }
     val unreturned = remember(data.calls) { CallIntel.unreturnedMissed(data.calls) }
     val spamKeys = remember(data.calls, data.contacts) { CallIntel.spamNumbers(data.calls) { data.contactFor(it) != null } }
     val suggestedLabel = stringResource(R.string.suggested_title)
@@ -226,7 +213,7 @@ private fun CallsContent() {
         isDefault = DefaultDialer.isDefault(context)
     }
     val titles = listOf(R.string.calls_title, R.string.missed, R.string.outgoing, R.string.incoming)
-    val callsTitle = stringResource(titles[filter])
+    val callsTitle = stringResource(R.string.tab_recents)
     val allCallsLabel = stringResource(R.string.all_calls)
     val missedLabel = stringResource(R.string.missed)
     val outgoingLabel = stringResource(R.string.outgoing)
@@ -236,42 +223,33 @@ private fun CallsContent() {
     LazyColumn(
         Modifier.fillMaxSize().background(colors.background),
         state = listState,
-        contentPadding = PaddingValues(bottom = 140.dp),
+        contentPadding = PaddingValues(bottom = 110.dp),
     ) {
         item(key = "bar") {
-            Row(
+            Box(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
                 GlassTextButton(
                     stringResource(if (editing) R.string.done else R.string.edit),
                     onClick = { editing = !editing },
                     bold = editing,
+                    accent = colors.tint,
+                    modifier = Modifier.align(Alignment.CenterStart),
                 )
-                Spacer(Modifier.weight(1f))
-                GlassIconButton(Icons.Filled.Settings, onClick = { nav.push(Route.Settings) })
-                Spacer(Modifier.width(10.dp))
-                Box {
-                    GlassIconButton(Icons.Filled.FilterList, onClick = { menu = true })
-                    GlassMenu(
-                        expanded = menu,
-                        onDismiss = { menu = false },
-                        items = listOf(
-                            MenuItem(allCallsLabel, icon = IosIcons.AllCalls, checked = filter == 0) { filter = 0 },
-                            MenuItem(missedLabel, icon = IosIcons.Missed, checked = filter == 1) { filter = 1 },
-                            MenuItem(outgoingLabel, icon = IosIcons.Outgoing, checked = filter == 2) { filter = 2 },
-                            MenuItem(incomingLabel, icon = IosIcons.Incoming, checked = filter == 3) { filter = 3 },
-                            MenuItem(voicemailLabel, icon = IosIcons.Voicemail) { nav.push(Route.Voicemail) },
-                        ),
-                    )
-                }
+                RecentsSegment(
+                    selected = if (filter == 1) 1 else 0,
+                    onSelect = { filter = it },
+                )
             }
         }
         item(key = "title") {
             BasicText(
                 callsTitle,
                 style = IosType.largeTitle.copy(color = colors.label),
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 10.dp),
+                modifier = Modifier
+                    .padding(start = 16.dp, top = 4.dp, bottom = 10.dp)
+                    .combinedClickable(onClick = {}, onLongClick = { nav.push(Route.Settings) }),
             )
         }
         if (!isDefault) {
@@ -297,42 +275,6 @@ private fun CallsContent() {
                         stringResource(R.string.set_default),
                         style = IosType.body.copy(color = colors.tint, fontWeight = FontWeight.SemiBold),
                     )
-                }
-            }
-        }
-        if (filter == 0 && !editing && favorites.isNotEmpty()) {
-            item(key = "favorites") {
-                Column(Modifier.padding(bottom = 8.dp)) {
-                    BasicText(
-                        stringResource(R.string.favorites_title),
-                        style = IosType.footnote.copy(color = colors.secondaryLabel, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(favorites, key = { it.id }) { c -> FavoriteChip(c) { call(c.phones.first().number) } }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-            }
-        }
-        if (filter == 0 && !editing && suggested.isNotEmpty()) {
-            item(key = "suggested") {
-                Column(Modifier.padding(bottom = 8.dp)) {
-                    BasicText(
-                        suggestedLabel,
-                        style = IosType.footnote.copy(color = colors.secondaryLabel, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(suggested, key = { it.first.id }) { (c, number) -> FavoriteChip(c) { call(number) } }
-                    }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -458,11 +400,6 @@ private fun CallRow(
     val title = (contact?.name ?: e.name ?: PhoneFormat.format(e.number).ifEmpty { unknownLabel }) +
         if (g.count > 1) " (" + g.count + ")" else ""
     val label = labelText(contact?.phones?.firstOrNull { PhoneFormat.key(it.number) == PhoneFormat.key(e.number) }?.label ?: "mobile")
-    val icon = when {
-        e.isMissed -> Icons.AutoMirrored.Filled.CallMissed
-        e.isOutgoing -> Icons.AutoMirrored.Filled.CallMade
-        else -> Icons.AutoMirrored.Filled.CallReceived
-    }
     Column(Modifier.fillMaxWidth().combinedClickable(enabled = !editing, onClick = onClick, onLongClick = onLongClick)) {
         Row(
             Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
@@ -478,16 +415,20 @@ private fun CallRow(
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                BasicText(
-                    title,
-                    style = IosType.body.copy(color = if (e.isMissed) colors.red else colors.label, fontWeight = FontWeight.Medium)
-                        .let { if (isNumberTitle) it.ltr() else it.autoDir() },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(icon, null, Modifier.size(14.dp), colorFilter = ColorFilter.tint(colors.secondaryLabel))
-                    Spacer(Modifier.width(4.dp))
+                    if (e.isOutgoing && !e.isMissed) {
+                        Image(IosIcons.Phone, null, Modifier.size(12.dp), colorFilter = ColorFilter.tint(colors.secondaryLabel))
+                        Spacer(Modifier.width(5.dp))
+                    }
+                    BasicText(
+                        title,
+                        style = IosType.body.copy(color = if (e.isMissed) colors.red else colors.label, fontWeight = FontWeight.Medium)
+                            .let { if (isNumberTitle) it.ltr() else it.autoDir() },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(label, style = IosType.callout.copy(color = colors.secondaryLabel), maxLines = 1)
                     if (hint != null) {
                         BasicText(
@@ -701,5 +642,35 @@ private fun SwipeAction(label: String, icon: ImageVector, color: Color, onClick:
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun RecentsSegment(selected: Int, onSelect: (Int) -> Unit) {
+    val colors = Ios.colors
+    val labels = listOf(stringResource(R.string.recents_all), stringResource(R.string.missed))
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFE9E9EB))
+            .padding(2.dp),
+    ) {
+        labels.forEachIndexed { i, text ->
+            val on = i == selected
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (on) (if (colors.dark) Color(0xFF48484A) else Color.White) else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 22.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text,
+                    style = IosType.callout.copy(color = colors.label, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }

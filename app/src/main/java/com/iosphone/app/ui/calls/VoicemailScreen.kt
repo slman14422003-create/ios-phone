@@ -33,13 +33,15 @@ import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
 
 @Composable
-fun VoicemailScreen() {
+fun VoicemailScreen(showBack: Boolean = true) {
     val colors = Ios.colors
     val nav = LocalNav.current
     val call = rememberCaller()
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            GlassIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = { nav.pop() }, iconSize = 28.dp)
+        if (showBack) {
+            Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                GlassIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = { nav.pop() }, iconSize = 28.dp)
+            }
         }
         Column(
             Modifier.fillMaxSize().padding(horizontal = 32.dp),

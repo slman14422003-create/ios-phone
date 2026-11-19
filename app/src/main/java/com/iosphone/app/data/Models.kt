@@ -19,6 +19,7 @@ data class Contact(
     val phones: List<ContactPhone>,
     val emails: List<ContactEmail>,
     val note: String,
+    val nickname: String = "",
 )
 
 data class CallEntry(

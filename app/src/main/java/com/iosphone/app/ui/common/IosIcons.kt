@@ -79,4 +79,16 @@ object IosIcons {
             group(rotate = 135f, pivotX = 12f, pivotY = 11.6f) { fill(HANDSET) }
         }
     }
+
+    /** circle.grid.3x3 style keypad dots */
+    val Keypad: ImageVector by lazy {
+        build("IosKeypad") {
+            val r = 1.7f
+            val pts = listOf(6f to 3.5f, 12f to 3.5f, 18f to 3.5f, 6f to 9.2f, 12f to 9.2f, 18f to 9.2f, 6f to 14.9f, 12f to 14.9f, 18f to 14.9f, 12f to 20.6f)
+            val d = pts.joinToString(" ") { (x, y) ->
+                "M " + (x - r) + "," + y + " A " + r + "," + r + " 0 1 0 " + (x + r) + "," + y + " A " + r + "," + r + " 0 1 0 " + (x - r) + "," + y + " Z"
+            }
+            fill(d)
+        }
+    }
 }
