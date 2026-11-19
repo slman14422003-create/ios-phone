@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.search
 
+import com.iosuite.core.heroAnchor as com_heroAnchor
 import com.iosphone.app.ui.theme.autoDir
 import com.iosphone.app.ui.theme.ltr
 import androidx.compose.foundation.background
@@ -106,9 +107,15 @@ fun SearchScreen(query: String) {
             item(key = "ch") { SectionTitle(stringResource(R.string.contacts_title)) }
             items(contacts, key = { "c" + it.id }, contentType = { "contact" }) { c ->
                 var menu by remember { mutableStateOf(false) }
+                val heroAvatar = com.iosuite.core.rememberHeroAnchor()
+                val heroName = com.iosuite.core.rememberHeroAnchor()
                 Column(
                     Modifier.fillMaxWidth().combinedClickable(
-                        onClick = { com.iosphone.app.telecom.ContactsLink.openContact(context, c.id) },
+                        onClick = {
+                            com.iosphone.app.telecom.ContactsLink.openContact(
+                                context, c.id, com.iosuite.core.heroOf(c.name, c.thumbUri, heroAvatar, heroName)
+                            )
+                        },
                         onLongClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             menu = true
@@ -117,10 +124,16 @@ fun SearchScreen(query: String) {
                 ) {
                     QuickMenu(expanded = menu, onDismiss = { menu = false }, contact = c, number = null)
                     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(c.name, c.thumbUri, 38.dp)
+                        Avatar(c.name, c.thumbUri, 38.dp, Modifier.com_heroAnchor(heroAvatar))
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            BasicText(c.name, style = IosType.body.copy(color = colors.label).autoDir(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicText(
+                                c.name,
+                                style = IosType.body.copy(color = colors.label).autoDir(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.com_heroAnchor(heroName),
+                            )
                             c.phones.firstOrNull()?.let {
                                 BasicText(PhoneFormat.format(it.number), style = IosType.footnote.copy(color = colors.secondaryLabel).ltr(), maxLines = 1)
                             }

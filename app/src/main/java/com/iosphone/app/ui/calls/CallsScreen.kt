@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.calls
 
+import com.iosuite.core.heroAnchor as com_heroAnchor
 import com.iosphone.app.ui.common.labelText
 import com.iosphone.app.telecom.ContactsLink
 import com.iosphone.app.ui.theme.ltr
@@ -329,8 +330,8 @@ private fun CallsContent() {
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             menu = true
                         },
-                        onInfo = {
-                            if (contact != null) ContactsLink.openContact(context, contact.id)
+                        onInfo = { hero ->
+                            if (contact != null) ContactsLink.openContact(context, contact.id, hero)
                             else nav.push(Route.CallInfo(g.first.number))
                         },
                         onDelete = {
@@ -391,11 +392,13 @@ private fun CallRow(
     hintIsSpam: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onInfo: () -> Unit,
+    onInfo: (com.iosuite.core.Hero?) -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = Ios.colors
     val e = g.first
+    val heroAvatar = com.iosuite.core.rememberHeroAnchor()
+    val heroName = com.iosuite.core.rememberHeroAnchor()
     val unknownLabel = stringResource(R.string.unknown)
     val isNumberTitle = contact?.name == null && e.name == null
     val title = (contact?.name ?: e.name ?: PhoneFormat.format(e.number).ifEmpty { unknownLabel }) +
@@ -427,6 +430,7 @@ private fun CallRow(
                             .let { if (isNumberTitle) it.ltr() else it.autoDir() },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.com_heroAnchor(heroName),
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -445,7 +449,9 @@ private fun CallRow(
             Image(
                 Icons.Outlined.Info,
                 null,
-                Modifier.size(26.dp).clip(CircleShape).clickable(onClick = onInfo),
+                Modifier.size(26.dp).clip(CircleShape).com_heroAnchor(heroAvatar).clickable {
+                    onInfo(com.iosuite.core.heroOf(contact?.name ?: e.name ?: "", contact?.thumbUri, heroAvatar, heroName))
+                },
                 colorFilter = ColorFilter.tint(colors.tint),
             )
         }

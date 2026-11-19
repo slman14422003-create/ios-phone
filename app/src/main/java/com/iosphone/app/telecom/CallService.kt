@@ -41,7 +41,6 @@ class CallService : InCallService() {
     private var torchId: String? = null
     private var autoAnswer: Runnable? = null
     private var notifiedCall: Call? = null
-    private val lookupCache = HashMap<String, LookupInfo>()
     private val silenceToken = Any()
     private val blink = object : Runnable {
         override fun run() {
@@ -269,7 +268,8 @@ class CallService : InCallService() {
     private fun postOngoing(call: Call, contactName: String?) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         if (!ongoingChannelReady) {
-            val channel = NotificationChannel(ONGOING_CHANNEL, getString(R.string.ongoing_channel), NotificationManager.IMPORTANCE_LOW)
+            com.iosuite.core.SuiteNotif.ensureGroup(this)
+            val channel = com.iosuite.core.SuiteNotif.inGroup(NotificationChannel(ONGOING_CHANNEL, getString(R.string.ongoing_channel), NotificationManager.IMPORTANCE_LOW))
             channel.setSound(null, null)
             channel.enableVibration(false)
             channel.setShowBadge(false)
@@ -297,7 +297,7 @@ class CallService : InCallService() {
         )
         val active = call.state == Call.STATE_ACTIVE
         val builder = Notification.Builder(this, ONGOING_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_call)
+            .setSmallIcon(com.iosuite.core.SuiteNotif.smallIcon).setColor(com.iosuite.core.SuiteNotif.ACCENT)
             .setContentTitle(title)
             .setContentText(status)
             .setContentIntent(open)
@@ -333,14 +333,13 @@ class CallService : InCallService() {
             CallManager.calls.any { it !== call && it.state != Call.STATE_RINGING }
         if (bannerShown) return
         val fallback = PhoneFormat.format(number).ifEmpty { getString(R.string.unknown) }
-        val cached = lookupCache[number]
+        val cached = ContactLookup.peek(this, number)
         postIncoming(call, cached?.name ?: fallback)
         val worker = io ?: return
         worker.execute {
             val info = cached ?: runCatching { ContactLookup.find(this, number) }.getOrNull()
             val icon = photoIcon(info?.photo)
             main.post {
-                if (info != null) lookupCache[number] = info
                 val name = info?.name
                 val changed = name != null && name != (cached?.name ?: fallback)
                 if (call.state == Call.STATE_RINGING && notifiedCall === call && (changed || icon != null)) {
@@ -370,7 +369,8 @@ class CallService : InCallService() {
         notifiedCall = call
         val nm = getSystemService(NotificationManager::class.java)
         if (!channelReady) {
-            val channel = NotificationChannel(CHANNEL_ID, getString(R.string.incoming_channel), NotificationManager.IMPORTANCE_HIGH)
+            com.iosuite.core.SuiteNotif.ensureGroup(this)
+            val channel = com.iosuite.core.SuiteNotif.inGroup(NotificationChannel(CHANNEL_ID, getString(R.string.incoming_channel), NotificationManager.IMPORTANCE_HIGH))
             channel.setSound(null, null)
             channel.enableVibration(false)
             nm.createNotificationChannel(channel)
@@ -393,7 +393,7 @@ class CallService : InCallService() {
         )
         val person = Person.Builder().setName(name).setImportant(true).apply { if (icon != null) setIcon(icon) }.build()
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_call)
+            .setSmallIcon(com.iosuite.core.SuiteNotif.smallIcon).setColor(com.iosuite.core.SuiteNotif.ACCENT)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
             .setCategory(Notification.CATEGORY_CALL)

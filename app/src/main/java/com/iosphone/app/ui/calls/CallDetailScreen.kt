@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.calls
 
+import com.iosuite.core.heroTarget as com_heroTarget
 import com.iosphone.app.ui.theme.ltr
 import android.content.Intent
 import android.net.Uri
@@ -79,7 +80,8 @@ fun CallDetailScreen(number: String) {
             GlassIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = { nav.pop() }, iconSize = 28.dp)
         }
         Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Avatar("", null, 140.dp)
+            val known = data.contactFor(number)
+            Avatar(known?.name ?: "", known?.thumbUri, 140.dp, Modifier.com_heroTarget(false))
             Spacer(Modifier.height(14.dp))
             BasicText(
                 PhoneFormat.format(number).ifEmpty { stringResource(R.string.unknown) },

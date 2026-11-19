@@ -30,7 +30,8 @@ object CallReminder {
 
     fun show(context: Context, number: String, name: String) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_HIGH))
+        com.iosuite.core.SuiteNotif.ensureGroup(context)
+        nm.createNotificationChannel(com.iosuite.core.SuiteNotif.inGroup(NotificationChannel(CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_HIGH)))
         val open = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
             .setClass(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -41,7 +42,7 @@ object CallReminder {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_call)
+            .setSmallIcon(com.iosuite.core.SuiteNotif.smallIcon).setColor(com.iosuite.core.SuiteNotif.ACCENT)
             .setContentTitle(context.getString(R.string.reminder_title))
             .setContentText(name)
             .setContentIntent(pending)

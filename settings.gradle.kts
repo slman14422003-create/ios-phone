@@ -14,4 +14,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "IosPhone"
 include(":app")
+include(":core")
 include(":blurview")
+include(":benchmark")

@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Application theme: also used by InCallActivity, which sets its own window background. Unchanged. -->
     <style name="Theme.IosPhone" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <!-- MainActivity only: opaque suite window colour (core), replaced at runtime by the app's own light/dark choice. -->
+    <style name="Theme.IosPhone.Main" parent="Theme.IosPhone">
+        <item name="android:windowBackground">@color/ios_window_bg</item>
+    </style>
+
+    <style name="Theme.IosPhone.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ios_window_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_phone_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.IosPhone.Main</item>
     </style>
 </resources>

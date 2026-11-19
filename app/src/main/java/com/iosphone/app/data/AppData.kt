@@ -59,6 +59,29 @@ class AppData {
     private var lastContactsRefresh = 0L
     private var lastRefreshStart = 0L
     private var grantMask = -1
+    @Volatile private var benchSeeded = false
+
+    /** Macrobenchmark only: synthetic contacts and call log that no refresh overwrites. */
+    fun seedBenchmark(n: Int) {
+        benchSeeded = true
+        val now = System.currentTimeMillis()
+        val c = List(n) { i ->
+            Contact(
+                i + 1L, null, "Contact %04d".format(i), "Contact", "%04d".format(i), "", i % 11 == 0, null, null,
+                listOf(ContactPhone("+96655%07d".format(i), "mobile")), emptyList(), "",
+            )
+        }
+        val l = List(n) { i ->
+            CallEntry(i + 1L, "+96655%07d".format(i), "Contact %04d".format(i), if (i % 5 == 0) CallLog.Calls.MISSED_TYPE else CallLog.Calls.INCOMING_TYPE, now - i * 60_000L, 30L, i % 10 != 0)
+        }
+        val map = HashMap<String, Contact>()
+        for (ct in c) for (p in ct.phones) map.putIfAbsent(PhoneFormat.key(p.number), ct)
+        index = map
+        idIndex = c.associateBy { it.id }
+        contacts = c
+        calls = l
+        loaded = true
+    }
 
     /** Contacts and call log both changed (permissions, first load). */
     fun invalidate() {
@@ -85,6 +108,7 @@ class AppData {
 
     /** Reloads the call log only. A request made while another refresh was already running is coalesced. */
     suspend fun refreshCalls(context: Context) {
+        if (benchSeeded) return
         val requested = SystemClock.elapsedRealtime()
         lock.withLock {
             if (loaded && lastRefreshStart >= requested) return
@@ -98,6 +122,7 @@ class AppData {
     }
 
     suspend fun refresh(context: Context) {
+        if (benchSeeded) return
         val requested = SystemClock.elapsedRealtime()
         lock.withLock {
             // A refresh that started after this request was made already covers it.
@@ -187,7 +212,7 @@ fun rememberAppData(): AppData {
         val contactsObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 handler.removeCallbacks(pendingContacts)
-                handler.postDelayed(pendingContacts, 700)
+                handler.postDelayed(pendingContacts, 300)
             }
         }
         val callsObserver = object : ContentObserver(handler) {

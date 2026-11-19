@@ -17,11 +17,14 @@ object ContactsLink {
         true
     }.getOrDefault(false)
 
-    private fun launch(context: Context, intent: Intent) {
+    /** Contacts app installed: shared-element hop. Otherwise the regular push (system contacts). */
+    private fun launch(context: Context, intent: Intent, hero: com.iosuite.core.Hero? = null) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (installed(context)) intent.setPackage(PACKAGE)
+        val isInstalled = installed(context)
+        if (isInstalled) intent.setPackage(PACKAGE)
         intent.putExtra(Transitions.EXTRA_RETURN, true)
-        if (!Transitions.start(context, intent) && intent.`package` != null) {
+        val ok = if (isInstalled) Transitions.startHero(context, intent, hero) else Transitions.start(context, intent)
+        if (!ok && intent.`package` != null) {
             intent.setPackage(null)
             Transitions.start(context, intent)
         }
@@ -34,17 +37,17 @@ object ContactsLink {
         launch(context, generic)
     }
 
-    fun openContact(context: Context, id: Long) {
+    fun openContact(context: Context, id: Long, hero: com.iosuite.core.Hero? = null) {
         val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
-        launch(context, Intent(Intent.ACTION_VIEW).setDataAndType(uri, ContactsContract.Contacts.CONTENT_ITEM_TYPE))
+        launch(context, Intent(Intent.ACTION_VIEW).setDataAndType(uri, ContactsContract.Contacts.CONTENT_ITEM_TYPE), hero)
     }
 
-    fun create(context: Context, number: String?) {
+    fun create(context: Context, number: String?, hero: com.iosuite.core.Hero? = null) {
         val intent = Intent(Intent.ACTION_INSERT).apply {
             type = ContactsContract.Contacts.CONTENT_TYPE
             if (!number.isNullOrBlank()) putExtra(ContactsContract.Intents.Insert.PHONE, number)
         }
-        launch(context, intent)
+        launch(context, intent, hero)
     }
 
     fun addToExisting(context: Context, number: String) {

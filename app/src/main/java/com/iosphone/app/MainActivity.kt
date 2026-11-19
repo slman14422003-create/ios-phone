@@ -9,6 +9,10 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,23 +39,41 @@ class MainActivity : ComponentActivity() {
     private val vm: ShellViewModel by viewModels()
     private var dialNumber by mutableStateOf<String?>(null)
 
+    private val splashGate = com.iosuite.core.SplashGate()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         AppSettings.init(this)
+        splashGate.install(this)
+        super.onCreate(savedInstanceState)
+        com.iosuite.core.WindowBg.apply(this, AppSettings.appearance)
         Transitions.install(this)
         com.iosphone.app.util.SmoothDisplay.apply(this)
+        com.iosuite.core.Jank.attach(this, "Phone")
         AppData.warm(this)
+        if (BuildConfig.BENCH) runBenchHooks()
+        lifecycleScope.launch {
+            snapshotFlow { AppData.shared.loaded }.first { it }
+            splashGate.release()
+        }
         vm.nav.onEmpty = { finish() }
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         dialNumber = numberFrom(intent)
         if (dialNumber != null) showKeypad()
-        if (savedInstanceState == null) routeFrom(intent)
+        if (savedInstanceState == null) {
+            routeFrom(intent)
+            if (intent?.action == ACTION_CALL_INFO) com.iosuite.core.HeroHost.accept(intent)
+        }
 
         val root = FrameLayout(this)
         val target = BlurTarget(this)
         val content = ComposeView(this).apply {
-            setContent { IosTheme(syncSystemBars = true) { PhoneContent(vm, dialNumber) } }
+            setContent {
+                IosTheme(syncSystemBars = true) {
+                    PhoneContent(vm, dialNumber)
+                    com.iosuite.core.ReportFullyDrawnWhen(AppData.shared.loaded)
+                }
+            }
         }
         target.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(target, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -70,6 +92,7 @@ class MainActivity : ComponentActivity() {
             setContent {
                 IosTheme(syncSystemBars = true) {
                     CompositionLocalProvider(LocalBlurTarget provides target) { SimPickerHost() }
+                    HeroLayer()
                 }
             }
         }
@@ -82,7 +105,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         vm.nav.returnOnEmpty = false
+        com.iosuite.core.WindowBg.persistSplash(this, AppSettings.appearance)
         super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        com.iosuite.core.ContactCache.get(this).syncAsync()
+    }
+
+    /** Macrobenchmark only (benchmark build type): seeded lists, and a programmatic hop to the Contacts app. */
+    private fun runBenchHooks() {
+        val items = intent.getIntExtra("bench_items", 0)
+        if (items > 0) AppData.shared.seedBenchmark(items)
+        if (intent.getStringExtra("bench_action") == "open_peer") {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(900)
+                com.iosphone.app.telecom.ContactsLink.create(
+                    this@MainActivity, "5550100",
+                    com.iosuite.core.Hero("Benchmark", null, com.iosuite.core.HeroRect(60, 320, 160, 160), null)
+                )
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -101,6 +145,7 @@ class MainActivity : ComponentActivity() {
         dialNumber = numberFrom(intent)
         if (dialNumber != null) showKeypad()
         routeFrom(intent)
+        if (intent.action == ACTION_CALL_INFO) com.iosuite.core.HeroHost.accept(intent)
     }
 
     /** Deep links from the Contacts app: the call history / block screen of a number. */
@@ -142,4 +187,12 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_CONTACT_ID = "contact_id"
         const val EXTRA_NUMBER = "number"
     }
+}
+
+@androidx.compose.runtime.Composable
+private fun HeroLayer() {
+    val hero = com.iosuite.core.HeroHost.landing?.hero
+    com.iosuite.core.HeroHost.Overlay(
+        avatar = { sz -> com.iosphone.app.ui.common.Avatar(hero?.name.orEmpty(), hero?.photo, sz) },
+    )
 }

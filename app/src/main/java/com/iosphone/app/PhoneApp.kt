@@ -17,6 +17,8 @@ class PhoneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppSettings.init(this)
+        com.iosuite.core.SuiteBridge.handler = com.iosphone.app.telecom.PhoneBridge
+        com.iosuite.core.ContactCache.get(this).watch()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
