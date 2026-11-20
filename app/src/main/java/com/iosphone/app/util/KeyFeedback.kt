@@ -23,13 +23,13 @@ object KeyFeedback {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 
-    @Synchronized
     private var resolver: android.content.ContentResolver? = null
 
     /** Key sounds and touch vibration follow the system settings (Sound and vibration > Dialing keypad tone / Touch feedback). */
     private fun systemOn(name: String): Boolean =
         runCatching { android.provider.Settings.System.getInt(resolver, name, 1) == 1 }.getOrDefault(true)
 
+    @Synchronized
     fun start(context: Context) {
         resolver = context.applicationContext.contentResolver
         if (handler != null) return
