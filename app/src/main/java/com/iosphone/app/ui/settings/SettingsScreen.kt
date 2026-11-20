@@ -194,10 +194,7 @@ fun SettingsScreen() {
 
             SectionHeader(stringResource(R.string.keypad_section))
             Card {
-                ToggleRow(stringResource(R.string.key_sounds), AppSettings.keySounds) { AppSettings.setKeySounds(it) }
-                Hairline(0.dp)
-                ToggleRow(stringResource(R.string.key_haptics), AppSettings.keyHaptics) { AppSettings.setKeyHaptics(it) }
-                if (AppSettings.keyHaptics) {
+                run {
                     Spacer(Modifier.height(8.dp))
                     Segmented(
                         options = listOf(
@@ -212,12 +209,15 @@ fun SettingsScreen() {
                         },
                     )
                 }
-                if (AppSettings.keySounds) {
-                    SliderRow(stringResource(R.string.key_volume), AppSettings.keyVolume / 100f) {
-                        AppSettings.changeKeyVolume((it * 100).roundToInt())
-                    }
+                SliderRow(stringResource(R.string.key_volume), AppSettings.keyVolume / 100f) {
+                    AppSettings.changeKeyVolume((it * 100).roundToInt())
                 }
             }
+            BasicText(
+                stringResource(R.string.keypad_follows_system),
+                style = IosType.footnote.copy(color = colors.secondaryLabel),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            )
 
             val appData = LocalAppData.current
             val ctx = LocalContext.current
@@ -335,10 +335,13 @@ internal fun StatusRow(title: String, ok: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth().height(52.dp).iosRow(onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(title, style = IosType.body.copy(color = colors.label), modifier = Modifier.weight(1f))
+        BasicText(title, style = IosType.body.copy(color = colors.label), maxLines = 2, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
         BasicText(
             stringResource(if (ok) R.string.perm_allowed else R.string.perm_not_allowed),
             style = IosType.body.copy(color = if (ok) colors.secondaryLabel else colors.red),
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

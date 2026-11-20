@@ -243,6 +243,9 @@ private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) ->
     val scope = rememberCoroutineScope()
     var widthPx by remember { mutableFloatStateOf(0f) }
     val tabPx = widthPx / tabs.size
+    // The pill is positioned in absolute pixels: in RTL index 0 sits on the right, so movement is mirrored.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val dir = if (rtl) -1f else 1f
     val pillX = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
     val currentSelected by rememberUpdatedState(selected)
@@ -296,15 +299,16 @@ private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) ->
         modifier
             .height(62.dp)
             .onSizeChanged { widthPx = it.width.toFloat() }
-            .pointerInput(tabPx) {
+            .pointerInput(tabPx, rtl) {
                 detectTapGestures { o ->
                     if (tabPx > 0f) {
-                        val i = (o.x / tabPx).toInt().coerceIn(0, tabs.lastIndex)
+                        val x = if (rtl) widthPx - o.x else o.x
+                        val i = (x / tabPx).toInt().coerceIn(0, tabs.lastIndex)
                         if (tabs[i].external) currentOnExternal(i) else currentOnSelect(i)
                     }
                 }
             }
-            .pointerInput(tabPx) {
+            .pointerInput(tabPx, rtl) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragging = true },
                     onDragEnd = { settle() },
@@ -312,7 +316,7 @@ private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) ->
                     onHorizontalDrag = { change, dx ->
                         change.consume()
                         val maxX = tabPx * tabs.lastIndex
-                        scope.launch { pillX.snapTo((pillX.value + dx).coerceIn(0f, maxX)) }
+                        scope.launch { pillX.snapTo((pillX.value + dx * dir).coerceIn(0f, maxX)) }
                     },
                 )
             },
@@ -321,7 +325,7 @@ private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) ->
             val tabWidth = with(density) { tabPx.toDp() }
             Box(
                 Modifier
-                    .offset { IntOffset(pillX.value.roundToInt(), 0) }
+                    .offset { IntOffset((pillX.value * dir).roundToInt(), 0) }
                     .width(tabWidth)
                     .fillMaxHeight()
                     .graphicsLayer {

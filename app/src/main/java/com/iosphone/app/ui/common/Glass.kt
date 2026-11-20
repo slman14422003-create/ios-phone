@@ -22,6 +22,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -225,6 +226,7 @@ fun GlassTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         shape = RoundedCornerShape(22.dp),
         modifier = modifier
             .height(44.dp)
+            .widthIn(min = 44.dp)
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -232,6 +234,8 @@ fun GlassTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
             text,
             style = (if (bold) IosType.headline else IosType.body).copy(color = accent ?: colors.label),
             modifier = Modifier.padding(horizontal = 18.dp),
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

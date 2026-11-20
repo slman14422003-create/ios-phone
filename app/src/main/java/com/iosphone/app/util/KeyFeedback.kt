@@ -24,7 +24,14 @@ object KeyFeedback {
         .build()
 
     @Synchronized
+    private var resolver: android.content.ContentResolver? = null
+
+    /** Key sounds and touch vibration follow the system settings (Sound and vibration > Dialing keypad tone / Touch feedback). */
+    private fun systemOn(name: String): Boolean =
+        runCatching { android.provider.Settings.System.getInt(resolver, name, 1) == 1 }.getOrDefault(true)
+
     fun start(context: Context) {
+        resolver = context.applicationContext.contentResolver
         if (handler != null) return
         val thread = HandlerThread("key-feedback", Process.THREAD_PRIORITY_AUDIO)
         thread.start()
@@ -50,12 +57,12 @@ object KeyFeedback {
 
     fun press(digit: String) {
         val h = handler ?: return
-        val sound = AppSettings.keySounds
-        val haptic = AppSettings.keyHaptics
         val level = AppSettings.hapticLevel
         val volume = AppSettings.keyVolume
-        if (!sound && !haptic) return
         h.post {
+            val sound = systemOn(android.provider.Settings.System.DTMF_TONE_WHEN_DIALING)
+            val haptic = systemOn(android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED)
+            if (!sound && !haptic) return@post
             if (sound) {
                 if (volume != toneVolume) rebuild(volume)
                 runCatching { tones?.startTone(toneFor(digit), 90) }
@@ -66,9 +73,8 @@ object KeyFeedback {
 
     fun tick() {
         val h = handler ?: return
-        if (!AppSettings.keyHaptics) return
         val level = AppSettings.hapticLevel
-        h.post { buzz(level) }
+        h.post { if (systemOn(android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED)) buzz(level) }
     }
 
     fun pulse(context: Context, millis: Long) {
