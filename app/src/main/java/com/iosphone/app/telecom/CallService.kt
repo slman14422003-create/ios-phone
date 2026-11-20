@@ -422,9 +422,8 @@ class CallService : InCallService() {
             Intent(this, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_DECLINE),
             flags,
         )
-        // iPhone-style banner: round avatar, bold name, "mobile", round red / green buttons.
+        // iPhone-style banner: large caller name, "mobile", round red / green buttons.
         val banner = android.widget.RemoteViews(packageName, R.layout.notif_incoming).apply {
-            setImageViewBitmap(R.id.avatar, avatarBitmap(name, photo))
             setTextViewText(R.id.title, name)
             setTextViewText(R.id.subtitle, getString(R.string.mobile))
             setOnClickPendingIntent(R.id.decline, decline)
