@@ -408,6 +408,8 @@ fun AnswerEndScreen() {
         Footer(stringResource(R.string.auto_answer_footer))
         SectionHeader(stringResource(R.string.call_feedback))
         Card {
+            ToggleRow(stringResource(R.string.boost_earpiece), AppSettings.boostEarpiece) { AppSettings.changeBoostEarpiece(it) }
+            Hairline(0.dp)
             ToggleRow(stringResource(R.string.vibrate_answer), AppSettings.vibrateOnAnswer) { AppSettings.changeVibrateOnAnswer(it) }
             Hairline(0.dp)
             ToggleRow(stringResource(R.string.vibrate_end), AppSettings.vibrateOnEnd) { AppSettings.changeVibrateOnEnd(it) }

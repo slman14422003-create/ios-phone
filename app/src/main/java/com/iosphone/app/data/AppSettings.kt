@@ -173,6 +173,7 @@ object AppSettings {
     var autoAnswerSeconds by mutableIntStateOf(0)
         private set
     var vibrateOnAnswer by mutableStateOf(false)
+    var boostEarpiece by mutableStateOf(false)
         private set
     var vibrateOnEnd by mutableStateOf(false)
         private set
@@ -205,6 +206,7 @@ object AppSettings {
         roamingAssist = p.getBoolean("roaming_assist", true)
         autoAnswerSeconds = p.getInt("auto_answer", 0).coerceIn(0, 30)
         vibrateOnAnswer = p.getBoolean("vibrate_answer", false)
+        boostEarpiece = p.getBoolean("boost_earpiece", false)
         vibrateOnEnd = p.getBoolean("vibrate_end", false)
         flashOnRing = p.getBoolean("flash_ring", false)
         incomingDisplay = p.getInt("incoming_display", 0).coerceIn(0, 1)
@@ -269,6 +271,11 @@ object AppSettings {
     fun changeAutoAnswer(value: Int) {
         autoAnswerSeconds = value.coerceIn(0, 30)
         edit { putInt("auto_answer", autoAnswerSeconds) }
+    }
+
+    fun changeBoostEarpiece(value: Boolean) {
+        boostEarpiece = value
+        edit { putBoolean("boost_earpiece", value) }
     }
 
     fun changeVibrateOnAnswer(value: Boolean) {

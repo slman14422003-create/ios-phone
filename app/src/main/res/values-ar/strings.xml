@@ -227,6 +227,7 @@
     <string name="ussd_on">تفعيل</string>
     <string name="ussd_running">يرجى الانتظار…</string>
     <string name="version">الإصدار</string>
+    <string name="boost_earpiece">أعلى صوت للسماعة الداخلية</string>
     <string name="vibrate_answer">اهتزاز عند الرد</string>
     <string name="vibrate_end">اهتزاز عند الإنهاء</string>
     <string name="vignette">التظليل</string>

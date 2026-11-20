@@ -110,6 +110,7 @@ class CallService : InCallService() {
             if (!CallManager.uiVisible) openUi()
         }
         if (state == Call.STATE_ACTIVE && AppSettings.vibrateOnAnswer) KeyFeedback.pulse(this, 70)
+        if (state == Call.STATE_ACTIVE && AppSettings.boostEarpiece) boostEarpiece()
         if (state == Call.STATE_DISCONNECTED && AppSettings.vibrateOnEnd) KeyFeedback.pulse(this, 110)
         if (CallManager.calls.none { it.state == Call.STATE_RINGING }) stopRingExtras()
     }
@@ -391,6 +392,15 @@ class CallService : InCallService() {
             c.drawText(initials, size / 2f, size / 2f - (paint.descent() + paint.ascent()) / 2f, paint)
         }
         return out
+    }
+
+    /** Earpiece / wired route only: raises the call volume to the device maximum when a call becomes active. */
+    private fun boostEarpiece() {
+        if (CallManager.route != CallAudioState.ROUTE_EARPIECE && CallManager.route != CallAudioState.ROUTE_WIRED_HEADSET) return
+        runCatching {
+            val am = getSystemService(AudioManager::class.java)
+            am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL), 0)
+        }
     }
 
     private fun surfaceColor(): Int = AppSettings.notifColor or 0xFF000000.toInt()

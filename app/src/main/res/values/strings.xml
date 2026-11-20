@@ -227,6 +227,7 @@
     <string name="ussd_on">Enable</string>
     <string name="ussd_running">Please wait…</string>
     <string name="version">Version</string>
+    <string name="boost_earpiece">Max earpiece volume</string>
     <string name="vibrate_answer">Vibrate on answer</string>
     <string name="vibrate_end">Vibrate on end</string>
     <string name="vignette">Vignette</string>
