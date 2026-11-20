@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -325,7 +326,8 @@ private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) ->
             val tabWidth = with(density) { tabPx.toDp() }
             Box(
                 Modifier
-                    .offset { IntOffset((pillX.value * dir).roundToInt(), 0) }
+                    // absoluteOffset never mirrors: in RTL the pill starts at the right edge and moves left (negative x).
+                    .absoluteOffset { IntOffset((pillX.value * dir).roundToInt(), 0) }
                     .width(tabWidth)
                     .fillMaxHeight()
                     .graphicsLayer {
