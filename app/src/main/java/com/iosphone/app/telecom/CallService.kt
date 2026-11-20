@@ -338,18 +338,20 @@ class CallService : InCallService() {
         val worker = io ?: return
         worker.execute {
             val info = cached ?: runCatching { ContactLookup.find(this, number) }.getOrNull()
-            val icon = photoIcon(info?.photo)
+            val photoBmp = photoBitmap(info?.photo)
             main.post {
                 val name = info?.name
                 val changed = name != null && name != (cached?.name ?: fallback)
-                if (call.state == Call.STATE_RINGING && notifiedCall === call && (changed || icon != null)) {
-                    postIncoming(call, name ?: fallback, icon)
+                if (call.state == Call.STATE_RINGING && notifiedCall === call && (changed || photoBmp != null)) {
+                    postIncoming(call, name ?: fallback, photoBmp)
                 }
             }
         }
     }
 
-    private fun photoIcon(photo: String?): Icon? {
+    private fun photoIcon(photo: String?): Icon? = photoBitmap(photo)?.let { Icon.createWithBitmap(it) }
+
+    private fun photoBitmap(photo: String?): android.graphics.Bitmap? {
         if (photo.isNullOrEmpty()) return null
         return runCatching {
             val uri = Uri.parse(photo)
@@ -358,13 +360,42 @@ class CallService : InCallService() {
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= 256 && bounds.outHeight / (sample * 2) >= 256) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.let { Icon.createWithBitmap(it) }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
         }.getOrNull()
+    }
+
+    /** Round avatar for the banner: the contact photo, or the initials on the same blue-grey gradient as the app. */
+    private fun avatarBitmap(name: String, photo: android.graphics.Bitmap?): android.graphics.Bitmap {
+        val size = 160
+        val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val clip = android.graphics.Path().apply { addCircle(size / 2f, size / 2f, size / 2f, android.graphics.Path.Direction.CW) }
+        c.clipPath(clip)
+        if (photo != null) {
+            val side = minOf(photo.width, photo.height)
+            val src = android.graphics.Rect((photo.width - side) / 2, (photo.height - side) / 2, (photo.width + side) / 2, (photo.height + side) / 2)
+            c.drawBitmap(photo, src, android.graphics.Rect(0, 0, size, size), paint)
+        } else {
+            paint.shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, size.toFloat(), 0xFF9BA3B8.toInt(), 0xFF6B7391.toInt(), android.graphics.Shader.TileMode.CLAMP,
+            )
+            c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+            paint.shader = null
+            paint.color = 0xFFFFFFFF.toInt()
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            paint.textSize = size * 0.42f
+            paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            val initials = name.trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().toString() }
+                .ifEmpty { "?" }
+            c.drawText(initials, size / 2f, size / 2f - (paint.descent() + paint.ascent()) / 2f, paint)
+        }
+        return out
     }
 
     private fun surfaceColor(): Int = AppSettings.notifColor or 0xFF000000.toInt()
 
-    private fun postIncoming(call: Call, name: String, icon: Icon? = null) {
+    private fun postIncoming(call: Call, name: String, photo: android.graphics.Bitmap? = null) {
         if (call.state != Call.STATE_RINGING) return
         notifiedCall = call
         val nm = getSystemService(NotificationManager::class.java)
@@ -391,7 +422,14 @@ class CallService : InCallService() {
             Intent(this, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_DECLINE),
             flags,
         )
-        val person = Person.Builder().setName(name).setImportant(true).apply { if (icon != null) setIcon(icon) }.build()
+        // iPhone-style banner: round avatar, bold name, "mobile", round red / green buttons.
+        val banner = android.widget.RemoteViews(packageName, R.layout.notif_incoming).apply {
+            setImageViewBitmap(R.id.avatar, avatarBitmap(name, photo))
+            setTextViewText(R.id.title, name)
+            setTextViewText(R.id.subtitle, getString(R.string.mobile))
+            setOnClickPendingIntent(R.id.decline, decline)
+            setOnClickPendingIntent(R.id.answer, answer)
+        }
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.iosuite.core.SuiteNotif.smallIcon).setColor(com.iosuite.core.SuiteNotif.ACCENT)
             .setContentIntent(open)
@@ -400,9 +438,12 @@ class CallService : InCallService() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setColor(surfaceColor())
-            .setColorized(true)
-            .setStyle(Notification.CallStyle.forIncomingCall(person, decline, answer))
+            .setContentTitle(name)
+            .setContentText(getString(R.string.mobile))
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(banner)
+            .setCustomHeadsUpContentView(banner)
+            .setCustomBigContentView(banner)
             .build()
         nm.notify(NOTIFICATION_ID, notification)
     }

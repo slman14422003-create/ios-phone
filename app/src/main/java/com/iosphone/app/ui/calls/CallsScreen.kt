@@ -243,6 +243,13 @@ private fun CallsContent() {
                     selected = if (filter == 1) 1 else 0,
                     onSelect = { filter = it },
                 )
+                GlassIconButton(
+                    Icons.Filled.Settings,
+                    onClick = { nav.push(Route.Settings) },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    size = 40.dp,
+                    iconSize = 22.dp,
+                )
             }
         }
         item(key = "title") {
