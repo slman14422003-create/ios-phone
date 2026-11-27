@@ -432,25 +432,9 @@ class CallService : InCallService() {
             Intent(this, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_DECLINE),
             flags,
         )
-        // iPhone-style banner: large caller name, "mobile", round red / green buttons.
-        // Background = the colour chosen in settings; text colour follows its brightness, so the banner is readable
-        // whatever the system theme (the old layout had fixed white text and no background of its own).
-        val bg = surfaceColor()
-        val dark = androidx.core.graphics.ColorUtils.calculateLuminance(bg) < 0.5
-        val fg = if (dark) 0xFFFFFFFF.toInt() else 0xFF111111.toInt()
-        val fgSoft = if (dark) 0xB3FFFFFF.toInt() else 0xB3111111.toInt()
-        val banner = android.widget.RemoteViews(packageName, R.layout.notif_incoming).apply {
-            setInt(R.id.root, "setBackgroundColor", bg)
-            setTextViewText(R.id.title, name)
-            setTextColor(R.id.title, fg)
-            setTextViewText(R.id.subtitle, getString(R.string.mobile))
-            setTextColor(R.id.subtitle, fgSoft)
-            setImageViewBitmap(R.id.avatar, avatarBitmap(name, photo))
-            setOnClickPendingIntent(R.id.decline, decline)
-            setOnClickPendingIntent(R.id.answer, answer)
-        }
+        val caller = Person.Builder().setName(name).setImportant(true).build()
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(com.iosuite.core.SuiteNotif.smallIcon).setColor(bg)
+            .setSmallIcon(com.iosuite.core.SuiteNotif.smallIcon)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
             .setCategory(Notification.CATEGORY_CALL)
@@ -459,10 +443,7 @@ class CallService : InCallService() {
             .setOnlyAlertOnce(true)
             .setContentTitle(name)
             .setContentText(getString(R.string.mobile))
-            .setColorized(true)
-            .setCustomContentView(banner)
-            .setCustomHeadsUpContentView(banner)
-            .setCustomBigContentView(banner)
+            .setStyle(Notification.CallStyle.forIncomingCall(caller, decline, answer))
             .build()
         nm.notify(NOTIFICATION_ID, notification)
     }

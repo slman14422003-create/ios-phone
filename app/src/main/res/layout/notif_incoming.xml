@@ -10,18 +10,10 @@
     android:paddingStart="4dp"
     android:paddingEnd="4dp">
 
-    <ImageView
-        android:id="@+id/avatar"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginStart="12dp"
-        android:contentDescription="@null"
-        android:scaleType="centerCrop" />
-
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="16dp"
         android:layout_marginEnd="10dp"
         android:layout_weight="1"
         android:orientation="vertical">
@@ -32,6 +24,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -41,6 +34,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:maxLines="1"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification"
             android:textSize="15sp" />
     </LinearLayout>
 
