@@ -459,7 +459,7 @@ class CallService : InCallService() {
             .setOnlyAlertOnce(true)
             .setContentTitle(name)
             .setContentText(getString(R.string.mobile))
-            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setColorized(true)
             .setCustomContentView(banner)
             .setCustomHeadsUpContentView(banner)
             .setCustomBigContentView(banner)
