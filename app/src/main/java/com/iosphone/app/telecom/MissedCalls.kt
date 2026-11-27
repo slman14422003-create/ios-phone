@@ -149,7 +149,7 @@ object MissedCalls {
             builder.addAction(Notification.Action.Builder(null, app.getString(R.string.send_message), message).build())
         }
         builder.setOnlyAlertOnce(!alert)
-        if (!alert) builder.setSilent(true)
+        if (!alert) builder.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         nm.notify(NOTIFICATION_ID, builder.build())
 
         // Merge afterwards: our notification is already on screen. If Messages (same suite, signature-checked) has a
