@@ -432,7 +432,12 @@ class CallService : InCallService() {
             Intent(this, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_DECLINE),
             flags,
         )
-        val caller = Person.Builder().setName(name).setImportant(true).build()
+        val banner = android.widget.RemoteViews(packageName, R.layout.notif_incoming).apply {
+            setTextViewText(R.id.title, name)
+            setTextViewText(R.id.subtitle, getString(R.string.mobile))
+            setOnClickPendingIntent(R.id.decline, decline)
+            setOnClickPendingIntent(R.id.answer, answer)
+        }
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.iosuite.core.SuiteNotif.smallIcon)
             .setContentIntent(open)
@@ -443,7 +448,9 @@ class CallService : InCallService() {
             .setOnlyAlertOnce(true)
             .setContentTitle(name)
             .setContentText(getString(R.string.mobile))
-            .setStyle(Notification.CallStyle.forIncomingCall(caller, decline, answer))
+            .setCustomContentView(banner)
+            .setCustomHeadsUpContentView(banner)
+            .setCustomBigContentView(banner)
             .build()
         nm.notify(NOTIFICATION_ID, notification)
     }
