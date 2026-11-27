@@ -86,11 +86,6 @@ object MissedCalls {
         val name = unread?.cachedName
             ?: runCatching { ContactLookup.find(app, number).name }.getOrNull()
             ?: PhoneFormat.format(number).ifEmpty { app.getString(R.string.unknown) }
-        state(app).edit().putString("last_key", "").apply()
-                nm.cancel(NOTIFICATION_ID)
-                return
-            }
-        }
         state(app).edit().putString("last_key", if (unread?.single == true) PhoneKey.of(number) else "").apply()
         SuiteNotif.ensureGroup(app)
         val channel = SuiteNotif.inGroup(NotificationChannel(CHANNEL, app.getString(R.string.missed_channel), NotificationManager.IMPORTANCE_HIGH))
