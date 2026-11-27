@@ -69,7 +69,11 @@ object MissedCalls {
         return if (count > 0) Unread(count, number, name, single, time) else null
     }
 
-    fun refresh(context: Context, fallbackNumber: String? = null, fallbackCount: Int = 0) {
+    /**
+     * [alert] is true only for a call that was just missed. Every other refresh (some calls were read, a peer
+     * changed state) updates the notification silently: no sound, no vibration, no heads-up.
+     */
+    fun refresh(context: Context, fallbackNumber: String? = null, fallbackCount: Int = 0, alert: Boolean = false) {
         val app = context.applicationContext
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
         val unread = query(app)
@@ -82,17 +86,7 @@ object MissedCalls {
         val name = unread?.cachedName
             ?: runCatching { ContactLookup.find(app, number).name }.getOrNull()
             ?: PhoneFormat.format(number).ifEmpty { app.getString(R.string.unknown) }
-        // Same number also has messages: Messages (same suite, signature-checked) folds the call into its conversation
-        // notification and answers OK, so exactly one notification is shown. Otherwise we post our own below.
-        if (unread != null && unread.single && number.isNotBlank() && SuiteBridge.peerReady(app, SuiteBridge.PKG_MESSAGES)) {
-            val merged = SuiteBridge.sendOrdered(app, SuiteBridge.PKG_MESSAGES, SuiteBridge.ACTION_MISSED_CALL) {
-                putExtra(SuiteBridge.EXTRA_NUMBER, number)
-                putExtra(SuiteBridge.EXTRA_COUNT, count)
-                putExtra(SuiteBridge.EXTRA_TIME, unread.time)
-                putExtra(SuiteBridge.EXTRA_NAME, name)
-            }
-            if (merged) {
-                state(app).edit().putString("last_key", "").apply()
+        state(app).edit().putString("last_key", "").apply()
                 nm.cancel(NOTIFICATION_ID)
                 return
             }
@@ -143,6 +137,7 @@ object MissedCalls {
             .setShowWhen(true)
             .setNumber(count)
             .setBadgeIconType(Notification.BADGE_ICON_SMALL)
+            .setWhen(unread?.time?.takeIf { it > 0 } ?: System.currentTimeMillis())
         if (number.isNotBlank()) {
             val callBack = PendingIntent.getBroadcast(
                 app, 12,
@@ -158,7 +153,25 @@ object MissedCalls {
             builder.addAction(Notification.Action.Builder(null, app.getString(R.string.call_action), callBack).build())
             builder.addAction(Notification.Action.Builder(null, app.getString(R.string.send_message), message).build())
         }
+        builder.setOnlyAlertOnce(!alert)
+        if (!alert) builder.setSilent(true)
         nm.notify(NOTIFICATION_ID, builder.build())
+
+        // Merge afterwards: our notification is already on screen. If Messages (same suite, signature-checked) has a
+        // conversation notification for this number it folds the call in and answers OK; only then ours is removed,
+        // so there is never a gap and never two notifications for the same call.
+        if (unread != null && unread.single && number.isNotBlank() && SuiteBridge.peerReady(app, SuiteBridge.PKG_MESSAGES)) {
+            val merged = SuiteBridge.sendOrdered(app, SuiteBridge.PKG_MESSAGES, SuiteBridge.ACTION_MISSED_CALL) {
+                putExtra(SuiteBridge.EXTRA_NUMBER, number)
+                putExtra(SuiteBridge.EXTRA_COUNT, count)
+                putExtra(SuiteBridge.EXTRA_TIME, unread.time)
+                putExtra(SuiteBridge.EXTRA_NAME, name)
+            }
+            if (merged) {
+                state(app).edit().putString("last_key", "").apply()
+                nm.cancel(NOTIFICATION_ID)
+            }
+        }
     }
 
     /** Marks missed calls as seen (call log + system badge) and removes the notification. */

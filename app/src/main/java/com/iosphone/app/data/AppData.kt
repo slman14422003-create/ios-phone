@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.CallLog
 import android.provider.ContactsContract
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iosphone.app.util.PhoneFormat
+import com.iosuite.core.ContactCache
 
 class AppData {
     private val lock = Mutex()
@@ -48,6 +51,9 @@ class AppData {
         private set
     var callsVersion by mutableIntStateOf(0)
         private set
+    /** Bumped when the address book changed: only the changed contacts are re-read (see [refreshContacts]). */
+    var contactsVersion by mutableIntStateOf(0)
+        private set
     var resumeCount by mutableIntStateOf(0)
         private set
 
@@ -57,7 +63,21 @@ class AppData {
     private var index: Map<String, Contact> = emptyMap()
     private var idIndex: Map<Long, Contact> = emptyMap()
     private var lastContactsRefresh = 0L
+    private var contactsStamp = 0L
     private var lastRefreshStart = 0L
+
+    /**
+     * Address-book changes waiting to be applied: ids reported by the shared ContactCache (one observer per process,
+     * one debounce window) or by local edits. [refreshContacts] consumes them; a failed run puts them back.
+     */
+    private val pendingLock = Any()
+    private val pendingTouched = HashSet<Long>()
+    private val pendingDeleted = HashSet<Long>()
+    private var pendingScan = false
+    private var retries = 0
+    private var suspectEmpty = false
+
+    private class Pending(val touched: Set<Long>, val deleted: Set<Long>, val scan: Boolean)
     private var grantMask = -1
     @Volatile private var benchSeeded = false
 
@@ -88,6 +108,52 @@ class AppData {
         version++
     }
 
+    /**
+     * Address book changed: delta reload of the changed contacts only; the call log is not touched. With [ids] only
+     * those contacts are re-read; without ids the address book is compared by timestamp (safety net).
+     */
+    fun invalidateContacts(vararg ids: Long) {
+        synchronized(pendingLock) {
+            if (ids.isEmpty()) pendingScan = true else pendingTouched += ids.toList()
+        }
+        contactsVersion++
+    }
+
+    /** Called on the main thread by [ContactCache] after it synced a real change (ids already known: no scan). */
+    fun onCacheDelta(d: ContactCache.Delta) {
+        if (d.full) return // the cache was rebuilt from scratch; this app's own list is not affected by that
+        synchronized(pendingLock) {
+            pendingTouched += d.touched
+            pendingDeleted += d.deleted
+        }
+        contactsVersion++
+    }
+
+    private fun takePending(): Pending = synchronized(pendingLock) {
+        Pending(HashSet(pendingTouched), HashSet(pendingDeleted), pendingScan).also {
+            pendingTouched.clear()
+            pendingDeleted.clear()
+            pendingScan = false
+        }
+    }
+
+    private fun requeue(p: Pending) = synchronized(pendingLock) {
+        pendingTouched += p.touched
+        pendingDeleted += p.deleted
+        if (p.scan) pendingScan = true
+    }
+
+    /** Quiet retry after a temporary provider failure: 3 s, 6 s, 12 s, then the next resume / change takes over. */
+    private fun scheduleRetry(full: Boolean) {
+        if (retries >= 3) return
+        val wait = 3_000L shl retries
+        retries++
+        scope.launch {
+            delay(wait)
+            if (full) version++ else contactsVersion++
+        }
+    }
+
     /** Only the call log changed: cheap reload, contacts untouched. */
     fun invalidateCalls() {
         callsVersion++
@@ -103,7 +169,7 @@ class AppData {
         // The call log is small and changes while the app is in the background; always re-read it.
         callsVersion++
         val staleContacts = SystemClock.elapsedRealtime() - lastContactsRefresh > 600_000L
-        if (mask != grantMask || staleContacts) version++
+        if (mask != grantMask) version++ else if (staleContacts) invalidateContacts()
     }
 
     /** Reloads the call log only. A request made while another refresh was already running is coalesced. */
@@ -131,10 +197,16 @@ class AppData {
             grantMask = grantMask(context)
             val canContacts = granted(context, Manifest.permission.READ_CONTACTS)
             val canCalls = granted(context, Manifest.permission.READ_CALL_LOG)
+            val stampBefore = if (canContacts) ContactsRepository.newestStamp(context) else 0L
+            var contactsFailed = false
             val (c, l) = coroutineScope {
                 val cd = async {
                     if (canContacts) {
-                        runCatching { ContactsRepository.load(context) }.getOrDefault(contacts)
+                        // A temporary failure keeps the list we already show (the repository throws instead of
+                        // answering "empty" when the provider does not respond).
+                        runCatching { ContactsRepository.load(context) }
+                            .onFailure { contactsFailed = true }
+                            .getOrDefault(contacts)
                     } else {
                         emptyList()
                     }
@@ -158,8 +230,78 @@ class AppData {
                 contacts = c
             }
             if (callsChanged) calls = l
-            lastContactsRefresh = SystemClock.elapsedRealtime()
+            if (contactsFailed) {
+                scheduleRetry(full = true)
+            } else {
+                retries = 0
+                contactsStamp = stampBefore
+                lastContactsRefresh = SystemClock.elapsedRealtime()
+            }
             loaded = true
+        }
+    }
+
+    /**
+     * Delta reload: re-reads only the contacts that changed, drops deleted ones, keeps the rest of the list (and the
+     * whole call log) as is. The ids normally come from the shared ContactCache (no provider scan at all); a
+     * timestamp scan is only the safety net (stale resume, local edits without ids). A temporary failure keeps the
+     * current list, puts the pending ids back and retries quietly. Falls back to a full load when more than 300
+     * contacts changed (first sync after a restore, account sync).
+     */
+    suspend fun refreshContacts(context: Context) {
+        if (benchSeeded) return
+        if (!loaded) { refresh(context); return }
+        if (!granted(context, Manifest.permission.READ_CONTACTS)) return
+        lock.withLock {
+            val p = takePending()
+            val current = contacts
+            try {
+                val touched = HashSet(p.touched)
+                val gone = HashSet(p.deleted)
+                var stamp = contactsStamp
+                if (p.scan) {
+                    val newest = ContactsRepository.newestStamp(context)
+                    val (changed, live) = ContactsRepository.changes(context, contactsStamp)
+                    // An empty answer for a non-empty address book is suspicious (sync in progress): ask once more.
+                    if (live.isEmpty() && current.isNotEmpty() && !suspectEmpty) {
+                        suspectEmpty = true
+                        throw IllegalStateException("empty address book answer")
+                    }
+                    suspectEmpty = false
+                    touched += changed
+                    current.forEach { if (it.id !in live) gone += it.id }
+                    stamp = maxOf(stamp, newest)
+                }
+                if (touched.isEmpty() && gone.isEmpty()) {
+                    contactsStamp = maxOf(contactsStamp, stamp)
+                    retries = 0
+                    return
+                }
+                val next = withContext(Dispatchers.Default) {
+                    if (touched.size > 300) null
+                    else {
+                        val fresh = ContactsRepository.load(context, touched)
+                        ContactsRepository.sorted(current.filter { it.id !in gone && it.id !in touched } + fresh)
+                    }
+                } ?: ContactsRepository.load(context)
+                if (next != current) {
+                    val newIndex = withContext(Dispatchers.Default) {
+                        val map = HashMap<String, Contact>()
+                        for (ct in next) for (ph in ct.phones) map.putIfAbsent(PhoneFormat.key(ph.number), ct)
+                        map
+                    }
+                    index = newIndex
+                    idIndex = next.associateBy { it.id }
+                    contacts = next
+                }
+                contactsStamp = maxOf(contactsStamp, stamp)
+                lastContactsRefresh = SystemClock.elapsedRealtime()
+                retries = 0
+            } catch (e: Throwable) {
+                requeue(p) // nothing was applied: keep the list, keep the ids
+                if (e is CancellationException) throw e
+                scheduleRetry(full = false)
+            }
         }
     }
 
@@ -207,14 +349,7 @@ fun rememberAppData(): AppData {
     }
     DisposableEffect(context) {
         val handler = Handler(Looper.getMainLooper())
-        val pendingContacts = Runnable { data.invalidate() }
         val pendingCalls = Runnable { data.invalidateCalls() }
-        val contactsObserver = object : ContentObserver(handler) {
-            override fun onChange(selfChange: Boolean) {
-                handler.removeCallbacks(pendingContacts)
-                handler.postDelayed(pendingContacts, 300)
-            }
-        }
         val callsObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 handler.removeCallbacks(pendingCalls)
@@ -222,17 +357,14 @@ fun rememberAppData(): AppData {
             }
         }
         val resolver = context.contentResolver
-        runCatching { resolver.registerContentObserver(ContactsContract.Contacts.CONTENT_URI, true, contactsObserver) }
-        runCatching { resolver.registerContentObserver(ContactsContract.Data.CONTENT_URI, false, contactsObserver) }
         runCatching { resolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, callsObserver) }
         onDispose {
-            handler.removeCallbacks(pendingContacts)
             handler.removeCallbacks(pendingCalls)
-            runCatching { resolver.unregisterContentObserver(contactsObserver) }
             runCatching { resolver.unregisterContentObserver(callsObserver) }
         }
     }
     LaunchedEffect(data.version) { data.refresh(context) }
+    LaunchedEffect(data.contactsVersion) { if (data.loaded && data.contactsVersion > 0) data.refreshContacts(context) }
     LaunchedEffect(data.callsVersion) { if (data.loaded) data.refreshCalls(context) }
     return data
 }

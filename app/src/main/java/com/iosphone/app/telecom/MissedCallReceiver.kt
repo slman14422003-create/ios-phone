@@ -15,6 +15,7 @@ class MissedCallReceiver : BroadcastReceiver() {
                         context,
                         intent.getStringExtra(TelecomManager.EXTRA_NOTIFICATION_PHONE_NUMBER),
                         intent.getIntExtra(TelecomManager.EXTRA_NOTIFICATION_COUNT, 0),
+                        alert = true,
                     )
                     "android.telecom.action.CLEAR_MISSED_CALLS" -> MissedCalls.clear(context)
                 }

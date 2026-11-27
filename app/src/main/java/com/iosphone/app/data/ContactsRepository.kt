@@ -1,6 +1,9 @@
 package com.iosphone.app.data
 
+import android.content.ContentResolver
 import android.content.Context
+import android.database.Cursor
+import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Nickname
@@ -15,17 +18,69 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
 object ContactsRepository {
-    suspend fun load(context: Context): List<Contact> = withContext(Dispatchers.IO) {
+    /** `col IN (1,2,3)` for a delta load; null = no filter (full load). Callers keep the id list small (<= 400). */
+    private fun inIds(column: String, ids: Collection<Long>?): String? =
+        ids?.let { "$column IN (" + it.joinToString(",") + ")" }
+
+    /** A provider that answers null is a failure, not an empty address book: callers keep what they already show. */
+    private fun ContentResolver.queryOrThrow(
+        uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, sort: String?,
+    ): Cursor = query(uri, projection, selection, args, sort) ?: throw IllegalStateException("contacts provider unavailable")
+
+    /**
+     * Newest CONTACT_LAST_UPDATED_TIMESTAMP in the address book (0 when empty / unreadable). One LIMIT 1 query; if the
+     * provider refuses that sort order it falls back to scanning the (id-less) timestamp column.
+     */
+    suspend fun newestStamp(context: Context): Long = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val col = ContactsTable.CONTACT_LAST_UPDATED_TIMESTAMP
+        runCatching {
+            resolver.queryOrThrow(ContactsTable.CONTENT_URI, arrayOf(col), null, null, "$col DESC LIMIT 1")
+                .use { if (it.moveToFirst()) it.getLong(0) else 0L }
+        }.getOrElse {
+            var newest = 0L
+            runCatching {
+                resolver.queryOrThrow(ContactsTable.CONTENT_URI, arrayOf(col), null, null, null)
+                    .use { c -> while (c.moveToNext()) newest = maxOf(newest, c.getLong(0)) }
+            }
+            newest
+        }
+    }
+
+    /** Ids of contacts added or edited since [since] (inclusive), and ids that exist now (to find deletions). */
+    suspend fun changes(context: Context, since: Long): Pair<Set<Long>, Set<Long>> = withContext(Dispatchers.IO) {
+        val changed = HashSet<Long>()
+        val live = HashSet<Long>()
+        context.contentResolver.queryOrThrow(
+            ContactsTable.CONTENT_URI,
+            arrayOf(ContactsTable._ID, ContactsTable.CONTACT_LAST_UPDATED_TIMESTAMP),
+            null, null, null
+        ).use { c ->
+            while (c.moveToNext()) {
+                live += c.getLong(0)
+                if (c.getLong(1) >= since) changed += c.getLong(0)
+            }
+        }
+        changed to live
+    }
+
+    fun sorted(list: List<Contact>): List<Contact> {
+        val collator = Collator.getInstance()
+        return list.map { collator.getCollationKey(it.name) to it }.sortedWith(compareBy { it.first }).map { it.second }
+    }
+
+    /** Loads the whole address book, or only [onlyIds] (delta). */
+    suspend fun load(context: Context, onlyIds: Collection<Long>? = null): List<Contact> = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val phones = HashMap<Long, MutableList<ContactPhone>>()
         val jPhones = async {
-        resolver.query(
+        resolver.queryOrThrow(
             Phone.CONTENT_URI,
             arrayOf(Phone.CONTACT_ID, Phone.NUMBER, Phone.TYPE, Phone.LABEL),
+            inIds(Phone.CONTACT_ID, onlyIds),
             null,
             null,
-            null,
-        )?.use { c ->
+        ).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val number = c.getString(1) ?: continue
@@ -42,13 +97,13 @@ object ContactsRepository {
         }
         val emails = HashMap<Long, MutableList<ContactEmail>>()
         val jEmails = async {
-        resolver.query(
+        resolver.queryOrThrow(
             Email.CONTENT_URI,
             arrayOf(Email.CONTACT_ID, Email.ADDRESS, Email.TYPE, Email.LABEL),
+            inIds(Email.CONTACT_ID, onlyIds),
             null,
             null,
-            null,
-        )?.use { c ->
+        ).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val address = c.getString(1) ?: continue
@@ -68,7 +123,7 @@ object ContactsRepository {
         val notes = HashMap<Long, String>()
         val nicknames = HashMap<Long, String>()
         val jNames = async {
-        resolver.query(
+        resolver.queryOrThrow(
             ContactsContract.Data.CONTENT_URI,
             arrayOf(
                 ContactsContract.Data.CONTACT_ID,
@@ -77,10 +132,11 @@ object ContactsRepository {
                 ContactsContract.Data.DATA2,
                 ContactsContract.Data.DATA3,
             ),
-            ContactsContract.Data.MIMETYPE + " IN (?,?,?,?)",
+            ContactsContract.Data.MIMETYPE + " IN (?,?,?,?)" +
+                (inIds(ContactsContract.Data.CONTACT_ID, onlyIds)?.let { " AND $it" } ?: ""),
             arrayOf(StructuredName.CONTENT_ITEM_TYPE, Organization.CONTENT_ITEM_TYPE, Note.CONTENT_ITEM_TYPE, Nickname.CONTENT_ITEM_TYPE),
             null,
-        )?.use { c ->
+        ).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 when (c.getString(1)) {
@@ -107,7 +163,7 @@ object ContactsRepository {
         jEmails.await()
         jNames.await()
         val out = ArrayList<Contact>()
-        resolver.query(
+        resolver.queryOrThrow(
             ContactsTable.CONTENT_URI,
             arrayOf(
                 ContactsTable._ID,
@@ -117,10 +173,10 @@ object ContactsRepository {
                 ContactsTable.PHOTO_URI,
                 ContactsTable.LOOKUP_KEY,
             ),
+            inIds(ContactsTable._ID, onlyIds),
             null,
             null,
-            null,
-        )?.use { c ->
+        ).use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(1)?.trim().orEmpty()
                 if (name.isEmpty()) continue
@@ -144,8 +200,6 @@ object ContactsRepository {
                 )
             }
         }
-        val collator = Collator.getInstance()
-        val keyed = out.map { collator.getCollationKey(it.name) to it }.sortedWith(compareBy { it.first })
-        keyed.map { it.second }
+        sorted(out)
     }
 }
