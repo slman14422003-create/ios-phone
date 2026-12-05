@@ -164,8 +164,6 @@ object AppSettings {
         private set
     var hapticLevel by mutableIntStateOf(1)
         private set
-    var keyVolume by mutableIntStateOf(70)
-        private set
     var defaultSim by mutableStateOf("")
         private set
     var roamingAssist by mutableStateOf(true)
@@ -201,7 +199,6 @@ object AppSettings {
         keySounds = p.getBoolean("key_sounds", true)
         keyHaptics = p.getBoolean("key_haptics", true)
         hapticLevel = p.getInt("haptic_level", 1).coerceIn(1, 3)
-        keyVolume = p.getInt("key_volume", 70).coerceIn(0, 100)
         defaultSim = p.getString("default_sim", "").orEmpty()
         roamingAssist = p.getBoolean("roaming_assist", true)
         autoAnswerSeconds = p.getInt("auto_answer", 0).coerceIn(0, 30)
@@ -250,11 +247,6 @@ object AppSettings {
     fun changeHapticLevel(value: Int) {
         hapticLevel = value.coerceIn(1, 3)
         edit { putInt("haptic_level", hapticLevel) }
-    }
-
-    fun changeKeyVolume(value: Int) {
-        keyVolume = value.coerceIn(0, 100)
-        edit { putInt("key_volume", keyVolume) }
     }
 
     fun changeDefaultSim(value: String) {

@@ -14,6 +14,10 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - CallLook.systemColors: "Follow System Colors" toggle in Call Style > Background; uses Android/Samsung system accent palette (system_accent1/2/3) in backdropColors for both full screen and popup.
 - Incoming-call heads-up notification (res/layout/notif_incoming.xml): number/name is one line with auto-sizing text (ellipsis fallback), buttons 40dp, minHeight 64dp, so the number no longer wraps to two lines and the accept/decline buttons are no longer clipped.
 - Instant contact sync: SuiteBridge.ACTION_CONTACTS_CHANGED + Handler.onContactsChanged; PhoneBridge calls ContactCache.syncNow(); ContactCache debounce 120ms (max wait 800ms). core/ is identical in ios-phone and ios-contacts, keep it so.
+- Recents did not refresh until the screen was touched: AppData.guardCalls polls a cheap call-log fingerprint (CallLogRepository.stamp) every 1 s while RESUMED and reloads on change; observer debounce 250 -> 100 ms.
+- Back from the search screen now closes search (and Back from Keypad returns to Recents) instead of leaving the app: BackHandler in PhoneContent (PhoneShell.kt), lower priority than RouteLayer's handler.
+- Keypad tone is tied to the system: ToneGenerator on STREAM_SYSTEM at full scale, still honours "Dialing keypad tone" and "Touch feedback"; own "Key tone volume" slider, AppSettings.keyVolume and key_volume strings removed.
+- Recents/Search showed old contact names after editing a contact until a scroll or leaving the app: AppData.index/idIndex were plain vars, so rows calling contactFor() never recomposed; they are now mutableStateOf.
 
 ## Notes
 - Outgoing/Incoming filters were removed with the filter menu.

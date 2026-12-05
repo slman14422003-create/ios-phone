@@ -209,9 +209,6 @@ fun SettingsScreen() {
                         },
                     )
                 }
-                SliderRow(stringResource(R.string.key_volume), AppSettings.keyVolume / 100f) {
-                    AppSettings.changeKeyVolume((it * 100).roundToInt())
-                }
             }
             BasicText(
                 stringResource(R.string.keypad_follows_system),

@@ -134,6 +134,15 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
     val nav = vm.nav
     CompositionLocalProvider(LocalAppData provides data, LocalNav provides nav) {
         RequestPermissionsOnce()
+        // Registered before RouteLayer's handler, so an open route still closes first.
+        androidx.activity.compose.BackHandler(enabled = vm.searching || vm.tab != 0) {
+            if (vm.searching) {
+                vm.searching = false
+                vm.query = ""
+            } else {
+                vm.tab = 0
+            }
+        }
         val menuOpen = ScreenBlur.count > 0
         val menuBlur = animateFloatAsState(if (menuOpen) Motion.MenuBlur else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuBlur")
         val menuDim = animateFloatAsState(if (menuOpen) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuDim")

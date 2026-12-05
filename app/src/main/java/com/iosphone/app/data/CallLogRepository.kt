@@ -49,6 +49,33 @@ object CallLogRepository {
         out
     }
 
+    /** Cheap fingerprint of the whole log (ids, types, read flags, durations): changes whenever any row changes. */
+    suspend fun stamp(context: Context): Long = withContext(Dispatchers.IO) {
+        val args = Bundle().apply {
+            putInt(ContentResolver.QUERY_ARG_LIMIT, 500)
+            putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(CallLog.Calls.DATE))
+            putInt(
+                ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                ContentResolver.QUERY_SORT_DIRECTION_DESCENDING,
+            )
+        }
+        var h = 1125899906842597L
+        context.contentResolver.query(
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls._ID, CallLog.Calls.TYPE, CallLog.Calls.DURATION, CallLog.Calls.IS_READ),
+            args,
+            null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                h = 31 * h + c.getLong(0)
+                h = 31 * h + c.getInt(1)
+                h = 31 * h + c.getLong(2)
+                h = 31 * h + (if (c.isNull(3)) 1 else c.getInt(3))
+            }
+        }
+        h
+    }
+
     suspend fun delete(context: Context, ids: List<Long>): Boolean = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext true
         runCatching {

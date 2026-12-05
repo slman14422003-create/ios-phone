@@ -17,7 +17,6 @@ object KeyFeedback {
     private var handler: Handler? = null
     private var tones: ToneGenerator? = null
     private var vibrator: Vibrator? = null
-    private var toneVolume = -1
     private val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -40,13 +39,13 @@ object KeyFeedback {
         vibrator = runCatching {
             context.applicationContext.getSystemService(VibratorManager::class.java)?.defaultVibrator
         }.getOrNull()
-        h.post { rebuild(AppSettings.keyVolume) }
+        h.post { rebuild() }
     }
 
-    private fun rebuild(volume: Int) {
+    /** Full-scale tone on the system-sounds stream: the loudness (and silent mode) is decided by the system volume. */
+    private fun rebuild() {
         runCatching { tones?.release() }
-        toneVolume = volume
-        tones = runCatching { ToneGenerator(AudioManager.STREAM_DTMF, volume) }.getOrNull()
+        tones = runCatching { ToneGenerator(AudioManager.STREAM_SYSTEM, 100) }.getOrNull()
     }
 
     private fun toneFor(digit: String): Int = when (digit) {
@@ -58,13 +57,12 @@ object KeyFeedback {
     fun press(digit: String) {
         val h = handler ?: return
         val level = AppSettings.hapticLevel
-        val volume = AppSettings.keyVolume
         h.post {
             val sound = systemOn(android.provider.Settings.System.DTMF_TONE_WHEN_DIALING)
             val haptic = systemOn(android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED)
             if (!sound && !haptic) return@post
             if (sound) {
-                if (volume != toneVolume) rebuild(volume)
+                if (tones == null) rebuild()
                 runCatching { tones?.startTone(toneFor(digit), 90) }
             }
             if (haptic) buzz(level)

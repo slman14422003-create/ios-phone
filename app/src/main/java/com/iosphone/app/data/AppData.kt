@@ -61,8 +61,9 @@ class AppData {
     /** Filter requested from outside (e.g. the missed-call notification); CallsScreen consumes it. */
     var pendingFilter by mutableIntStateOf(-1)
 
-    private var index: Map<String, Contact> = emptyMap()
-    private var idIndex: Map<Long, Contact> = emptyMap()
+    // State-backed so rows that call contactFor()/contactById() recompose when a contact is edited.
+    private var index by mutableStateOf<Map<String, Contact>>(emptyMap())
+    private var idIndex by mutableStateOf<Map<Long, Contact>>(emptyMap())
     private var lastContactsRefresh = 0L
     private var contactsStamp = 0L
     private var lastRefreshStart = 0L
@@ -172,6 +173,19 @@ class AppData {
     private fun fixNames(list: List<CallEntry>): List<CallEntry> {
         if (!contactsAuthoritative) return list
         return list.map { e -> if (e.name != null && index[PhoneFormat.key(e.number)] == null) e.copy(name = null) else e }
+    }
+
+    @Volatile private var callsStamp = 0L
+
+    /** Call log guard: the log row is often written a moment after the call ends; re-read it as soon as it differs. */
+    suspend fun guardCalls(context: Context) {
+        if (benchSeeded || !loaded) return
+        if (!granted(context, Manifest.permission.READ_CALL_LOG)) return
+        val s = runCatching { CallLogRepository.stamp(context) }.getOrNull() ?: return
+        if (s != callsStamp) {
+            callsStamp = s
+            refreshCalls(context)
+        }
     }
 
     /** Only the call log changed: cheap reload, contacts untouched. */
@@ -379,7 +393,7 @@ fun rememberAppData(): AppData {
         val callsObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 handler.removeCallbacks(pendingCalls)
-                handler.postDelayed(pendingCalls, 250)
+                handler.postDelayed(pendingCalls, 100)
             }
         }
         val resolver = context.contentResolver
@@ -395,6 +409,14 @@ fun rememberAppData(): AppData {
             while (true) {
                 kotlinx.coroutines.delay(10_000L)
                 runCatching { data.guardCheck(context) }
+            }
+        }
+    }
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                runCatching { data.guardCalls(context) }
+                kotlinx.coroutines.delay(1_000L)
             }
         }
     }

@@ -159,7 +159,6 @@
     <string name="hide_no_number">إخفاء جهات الاتصال بدون أرقام</string>
     <string name="notif_color">لون إشعار المكالمة الواردة</string>
     <string name="incoming_display">عرض المكالمة الواردة</string>
-    <string name="key_volume">مستوى صوت المفاتيح</string>
     <string name="look_classic">كلاسيكي</string>
     <string name="look_daylight">نهاري</string>
     <string name="look_emerald">زمردي</string>
