@@ -32,6 +32,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iosphone.app.util.PhoneFormat
 import com.iosuite.core.ContactCache
@@ -121,12 +122,23 @@ class AppData {
 
     /** Called on the main thread by [ContactCache] after it synced a real change (ids already known: no scan). */
     fun onCacheDelta(d: ContactCache.Delta) {
-        if (d.full) return // the cache was rebuilt from scratch; this app's own list is not affected by that
+        if (d.full) {
+            // The mirror was rebuilt from scratch: compare this app's own list with the provider.
+            invalidateContacts()
+            return
+        }
         synchronized(pendingLock) {
             pendingTouched += d.touched
             pendingDeleted += d.deleted
         }
         contactsVersion++
+    }
+
+    /** Guard: compares the list with the provider (timestamps and names) without waking the UI when nothing differs. */
+    suspend fun guardCheck(context: Context) {
+        if (benchSeeded || !loaded) return
+        synchronized(pendingLock) { pendingScan = true }
+        refreshContacts(context)
     }
 
     private fun takePending(): Pending = synchronized(pendingLock) {
@@ -154,6 +166,14 @@ class AppData {
         }
     }
 
+    @Volatile private var contactsAuthoritative = false
+
+    /** The call log keeps the name a number had when the call happened: once the address book is known, only it decides. */
+    private fun fixNames(list: List<CallEntry>): List<CallEntry> {
+        if (!contactsAuthoritative) return list
+        return list.map { e -> if (e.name != null && index[PhoneFormat.key(e.number)] == null) e.copy(name = null) else e }
+    }
+
     /** Only the call log changed: cheap reload, contacts untouched. */
     fun invalidateCalls() {
         callsVersion++
@@ -168,7 +188,7 @@ class AppData {
         }
         // The call log is small and changes while the app is in the background; always re-read it.
         callsVersion++
-        val staleContacts = SystemClock.elapsedRealtime() - lastContactsRefresh > 600_000L
+        val staleContacts = SystemClock.elapsedRealtime() - lastContactsRefresh > 1_500L
         if (mask != grantMask) version++ else if (staleContacts) invalidateContacts()
     }
 
@@ -183,7 +203,8 @@ class AppData {
             } else {
                 emptyList()
             }
-            if (withContext(Dispatchers.Default) { l != calls }) calls = l
+            val fixed = withContext(Dispatchers.Default) { fixNames(l) }
+            if (fixed != calls) calls = fixed
         }
     }
 
@@ -217,7 +238,7 @@ class AppData {
                 cd.await() to ld.await()
             }
             val contactsChanged = withContext(Dispatchers.Default) { c != contacts }
-            val callsChanged = withContext(Dispatchers.Default) { l != calls }
+            contactsAuthoritative = canContacts && !contactsFailed
             if (contactsChanged) {
                 val newIndex = withContext(Dispatchers.Default) {
                     val map = HashMap<String, Contact>()
@@ -229,7 +250,8 @@ class AppData {
                 idIndex = newIdIndex
                 contacts = c
             }
-            if (callsChanged) calls = l
+            val callsFixed = withContext(Dispatchers.Default) { fixNames(l) }
+            if (callsFixed != calls) calls = callsFixed
             if (contactsFailed) {
                 scheduleRetry(full = true)
             } else {
@@ -261,7 +283,9 @@ class AppData {
                 var stamp = contactsStamp
                 if (p.scan) {
                     val newest = ContactsRepository.newestStamp(context)
-                    val (changed, live) = ContactsRepository.changes(context, contactsStamp)
+                    val (changed, live) = ContactsRepository.changes(
+                        context, contactsStamp, current.associate { it.id to it.name }
+                    )
                     // An empty answer for a non-empty address book is suspicious (sync in progress): ask once more.
                     if (live.isEmpty() && current.isNotEmpty() && !suspectEmpty) {
                         suspectEmpty = true
@@ -293,6 +317,8 @@ class AppData {
                     index = newIndex
                     idIndex = next.associateBy { it.id }
                     contacts = next
+                    val renamed = fixNames(calls)
+                    if (renamed != calls) calls = renamed
                 }
                 contactsStamp = maxOf(contactsStamp, stamp)
                 lastContactsRefresh = SystemClock.elapsedRealtime()
@@ -364,6 +390,14 @@ fun rememberAppData(): AppData {
         }
     }
     LaunchedEffect(data.version) { data.refresh(context) }
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(10_000L)
+                runCatching { data.guardCheck(context) }
+            }
+        }
+    }
     LaunchedEffect(data.contactsVersion) { if (data.loaded && data.contactsVersion > 0) data.refreshContacts(context) }
     LaunchedEffect(data.callsVersion) { if (data.loaded) data.refreshCalls(context) }
     return data
