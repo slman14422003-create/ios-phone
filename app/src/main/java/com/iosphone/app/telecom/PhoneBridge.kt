@@ -12,4 +12,8 @@ object PhoneBridge : SuiteBridge.Handler {
     override fun onAbsorbed(context: Context, number: String) {
         MissedCalls.onAbsorbed(context, number)
     }
+
+    override fun onContactsChanged(context: Context) {
+        com.iosuite.core.ContactCache.get(context).syncNow()
+    }
 }

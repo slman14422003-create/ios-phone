@@ -12,6 +12,8 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - Nickname search added (Contact.nickname, ContactsRepository, ContactSearch).
 - Incoming-call popup (CallBanner.kt) redesigned: takes color from the incoming call look (gradient of backdropColors + dim, palette text/accept/decline colors).
 - CallLook.systemColors: "Follow System Colors" toggle in Call Style > Background; uses Android/Samsung system accent palette (system_accent1/2/3) in backdropColors for both full screen and popup.
+- Incoming-call heads-up notification (res/layout/notif_incoming.xml): number/name is one line with auto-sizing text (ellipsis fallback), buttons 40dp, minHeight 64dp, so the number no longer wraps to two lines and the accept/decline buttons are no longer clipped.
+- Instant contact sync: SuiteBridge.ACTION_CONTACTS_CHANGED + Handler.onContactsChanged; PhoneBridge calls ContactCache.syncNow(); ContactCache debounce 120ms (max wait 800ms). core/ is identical in ios-phone and ios-contacts, keep it so.
 
 ## Notes
 - Outgoing/Incoming filters were removed with the filter menu.

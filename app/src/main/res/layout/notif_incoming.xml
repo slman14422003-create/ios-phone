@@ -4,16 +4,17 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp"
-    android:paddingStart="16dp"
-    android:paddingEnd="12dp">
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="8dp">
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="10dp"
+        android:layout_marginEnd="8dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -21,11 +22,15 @@
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="none"
-            android:maxLines="3"
-            android:singleLine="false"
+            android:autoSizeMaxTextSize="20sp"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeStepGranularity="1sp"
+            android:autoSizeTextType="uniform"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textAlignment="viewStart"
             android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
-            android:textSize="20sp"
             android:textStyle="bold" />
 
         <TextView
@@ -33,26 +38,29 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:ellipsize="end"
             android:maxLines="1"
+            android:textAlignment="viewStart"
             android:textAppearance="@android:style/TextAppearance.Material.Notification"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <ImageView
         android:id="@+id/decline"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="@drawable/bg_notif_decline"
         android:contentDescription="@string/decline"
-        android:padding="11dp"
+        android:padding="10dp"
         android:src="@drawable/ic_notif_call_end" />
 
     <ImageView
         android:id="@+id/answer"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_marginStart="12dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="8dp"
         android:background="@drawable/bg_notif_accept"
-        android:padding="11dp"
+        android:contentDescription="@string/accept"
+        android:padding="10dp"
         android:src="@drawable/ic_notif_call" />
 </LinearLayout>
