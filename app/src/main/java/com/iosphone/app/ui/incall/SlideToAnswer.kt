@@ -63,9 +63,9 @@ import kotlinx.coroutines.launch
 /**
  * Which controls the ringing screen shows:
  *  0 = round Decline / Accept buttons (unlocked iPhone)
- *  1 = single "slide to answer" slider (locked iPhone, iOS 16+)
- *  2 = "slide to decline" + "slide to answer" (older locked iPhone)
- * Settings "Incoming call style": Automatic picks 1 while the keyguard is showing and 0 otherwise.
+ *  1 = single "slide to answer" slider
+ *  2 = "slide to decline" + "slide to answer"
+ * Settings "Incoming call style": Automatic picks 2 while the keyguard is showing and 0 otherwise.
  */
 @Composable
 fun rememberIncomingSlide(): Int {
@@ -89,7 +89,7 @@ fun rememberIncomingSlide(): Int {
     return when (AppSettings.incomingStyle) {
         1 -> 0
         2 -> 2
-        else -> if (locked) 1 else 0
+        else -> if (locked) 2 else 0
     }
 }
 

@@ -91,3 +91,7 @@
 - PowerButtonController: DOUBLE_PRESS_MS 350 -> 800; first press now silences immediately, second press inside the window declines (also after the ringer was already silenced); new isSecondPressExpected().
 - PowerButtonAccessibilityService: the second press of a decline double press (DOWN, repeats and UP) is consumed so the system gesture never sees it; every other press is passed through.
 - Limitation: on firmware that never delivers KEYCODE_POWER to accessibility services (ScreenStateFallback path) the press cannot be consumed; the wider window still lets a slower double press avoid the system gesture. Not compiled or tested on a device.
+
+## Slide to decline on the locked ringing screen
+- rememberIncomingSlide (SlideToAnswer.kt): Automatic style now returns 2 (slide to decline + slide to answer) while the keyguard is locked, instead of 1 (answer only), so a call can be declined without the power button double press.
+- incoming_style_footer updated in values and values-ar.
