@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -35,6 +36,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +52,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -58,6 +61,7 @@ import com.iosphone.app.data.AppSettings
 import com.iosphone.app.ui.theme.IosType
 import com.iosphone.app.util.KeyFeedback
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -102,36 +106,48 @@ fun SlideToAnswer(
     labelColor: Color,
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
+    thumb: Dp = 64.dp,
+    thumbColor: Color = Color.White,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scope = rememberCoroutineScope()
+    val complete by rememberUpdatedState(onComplete)
     var x by remember { mutableFloatStateOf(0f) }
+    var maxPx by remember { mutableFloatStateOf(0f) }
     var done by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<Job?>(null) }
     val pulse by rememberInfiniteTransition(label = "slidePulse").animateFloat(
         initialValue = 0.55f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
         label = "slidePulseAlpha",
     )
-    val thumb = 64.dp
     val pad = 4.dp
-    BoxWithConstraints(
+    val sizePx = with(density) { (thumb + pad * 2).toPx() }
+    fun settle(to: Float, spec: AnimationSpec<Float>) {
+        job?.cancel()
+        job = scope.launch { animate(x, to, animationSpec = spec) { v, _ -> x = v } }
+    }
+    Box(
         modifier
             .fillMaxWidth()
             .height(thumb + pad * 2)
             .clip(RoundedCornerShape(50))
             .background(trackColor)
-            .semantics { onClick(label = label) { if (!done) { done = true; onComplete() }; true } },
+            .onSizeChanged { maxPx = (it.width - sizePx).coerceAtLeast(0f) }
+            .semantics { onClick(label = label) { if (!done) { done = true; complete() }; true } },
     ) {
-        val maxPx = with(density) { (maxWidth - thumb - pad * 2).toPx() }
-        val progress = if (maxPx > 0f) (x / maxPx).coerceIn(0f, 1f) else 0f
+        // Label: all motion is read inside graphicsLayer, so dragging only redraws and never recomposes or re-lays-out.
         Box(
             Modifier
                 .fillMaxSize()
                 .padding(start = thumb + pad * 2, end = 20.dp)
-                .graphicsLayer { alpha = (pulse * (1f - progress * 1.6f)).coerceIn(0f, 1f) },
+                .graphicsLayer {
+                    val progress = if (maxPx > 0f) (x / maxPx).coerceIn(0f, 1f) else 0f
+                    alpha = (pulse * (1f - progress * 1.6f)).coerceIn(0f, 1f)
+                },
             contentAlignment = Alignment.Center,
         ) {
             BasicText(label, style = IosType.headline.copy(color = labelColor, textAlign = TextAlign.Center), maxLines = 1)
@@ -140,32 +156,26 @@ fun SlideToAnswer(
             Modifier
                 .align(Alignment.CenterStart)
                 .padding(pad)
-                .offset { IntOffset(if (rtl) -x.roundToInt() else x.roundToInt(), 0) }
                 .size(thumb)
-                .background(Color.White, CircleShape)
-                .pointerInput(maxPx, rtl) {
+                .graphicsLayer { translationX = if (rtl) -x else x }
+                .background(thumbColor, CircleShape)
+                .pointerInput(rtl) {
                     detectHorizontalDragGestures(
+                        onDragStart = { if (!done) job?.cancel() },
                         onDragEnd = {
-                            if (done) return@detectHorizontalDragGestures
-                            scope.launch {
+                            if (!done) {
                                 if (x >= maxPx * 0.8f) {
                                     done = true
-                                    animate(x, maxPx, animationSpec = tween(120)) { v, _ -> x = v }
                                     KeyFeedback.pulse(context, 40)
-                                    onComplete()
+                                    complete()
+                                    settle(maxPx, tween(120))
                                 } else {
-                                    animate(
-                                        x,
-                                        0f,
-                                        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-                                    ) { v, _ -> x = v }
+                                    settle(0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium))
                                 }
                             }
                         },
                         onDragCancel = {
-                            if (!done) scope.launch {
-                                animate(x, 0f, animationSpec = spring(dampingRatio = 0.6f)) { v, _ -> x = v }
-                            }
+                            if (!done) settle(0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium))
                         },
                     ) { change, dragAmount ->
                         change.consume()

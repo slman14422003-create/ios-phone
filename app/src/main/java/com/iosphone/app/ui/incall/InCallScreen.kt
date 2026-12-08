@@ -47,6 +47,7 @@ import com.iosphone.app.telecom.LookupInfo
 import com.iosphone.app.telecom.QuickReply
 import com.iosphone.app.telecom.SimInfo
 import com.iosphone.app.telecom.SimManager
+import com.iosphone.app.data.BG_PHOTO
 import com.iosphone.app.ui.common.CallBackdrop
 import com.iosphone.app.ui.common.pressable
 import com.iosphone.app.ui.theme.IosType
@@ -114,9 +115,15 @@ fun InCallScreen(onFinish: () -> Unit, onAddCall: () -> Unit, onMessage: (String
     val photo = lookup.fullPhoto ?: lookup.photo
 
     Box(Modifier.fillMaxSize().background(Color(0xFF141A25))) {
-        Crossfade(targetState = ringingNow, animationSpec = tween(450), label = "callBackdrop") { r ->
-            val c = if (r) AppSettings.incoming else AppSettings.active
-            CallBackdrop(c.look, c.file(context), photo, Modifier.fillMaxSize())
+        val sameBackdrop = AppSettings.incoming.look == AppSettings.active.look && AppSettings.active.look.bg != BG_PHOTO
+        if (sameBackdrop) {
+            // Same look for ringing and active: keep one backdrop alive, so answering never builds a second BlurView.
+            CallBackdrop(AppSettings.active.look, AppSettings.active.file(context), photo, Modifier.fillMaxSize())
+        } else {
+            Crossfade(targetState = ringingNow, animationSpec = tween(350), label = "callBackdrop") { r ->
+                val c = if (r) AppSettings.incoming else AppSettings.active
+                CallBackdrop(c.look, c.file(context), photo, Modifier.fillMaxSize())
+            }
         }
         if (shown == null) return@Box
         val ringing = shown.state == Call.STATE_RINGING && !finished

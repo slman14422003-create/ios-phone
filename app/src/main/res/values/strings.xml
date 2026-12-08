@@ -265,7 +265,7 @@
     <string name="style_auto">Automatic</string>
     <string name="style_buttons">Buttons</string>
     <string name="style_sliders">Sliders</string>
-    <string name="incoming_style_footer">Automatic shows slide to decline and slide to answer while the phone is locked and Decline / Accept buttons while it is in use.</string>
+    <string name="incoming_style_footer">Automatic shows a fixed Decline button with a slide to answer bar while the phone is locked, and Decline / Accept buttons while it is in use.</string>
     <string name="power_button_section">Side Button</string>
     <string name="power_button_enable">Side button during calls</string>
     <string name="prevent_lock_end_call">Prevent Phone Lock to End Call</string>

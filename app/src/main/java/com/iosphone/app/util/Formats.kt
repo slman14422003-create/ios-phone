@@ -9,7 +9,31 @@ import java.util.Locale
 object Formats {
     private fun ar() = Locale.getDefault().language == "ar"
 
+    private val dateCache = android.util.LruCache<Long, String>(1024)
+    private var dayEnd = 0L
+    private var cacheLocale = ""
+
+    /** Cached: building DateFormat/Calendar objects per row made the call log stutter while scrolling. */
+    @Synchronized
     fun callDate(ms: Long): String {
+        val now = System.currentTimeMillis()
+        val loc = Locale.getDefault().toString()
+        if (now >= dayEnd || loc != cacheLocale) {
+            dateCache.evictAll()
+            cacheLocale = loc
+            val next = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+            dayEnd = next.timeInMillis
+        }
+        dateCache.get(ms)?.let { return it }
+        val out = computeCallDate(ms)
+        dateCache.put(ms, out)
+        return out
+    }
+
+    private fun computeCallDate(ms: Long): String {
         val date = Date(ms)
         if (DateUtils.isToday(ms)) return DateFormat.getTimeInstance(DateFormat.SHORT).format(date)
         val now = Calendar.getInstance()

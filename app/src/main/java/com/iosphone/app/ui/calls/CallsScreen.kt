@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -200,8 +201,13 @@ private fun CallsContent() {
         )
     }
     val view = LocalView.current
-    val unreturned = remember(data.calls) { CallIntel.unreturnedMissed(data.calls) }
-    val spamKeys = remember(data.calls, data.contacts) { CallIntel.spamNumbers(data.calls) { data.contactFor(it) != null } }
+    val intel by produceState(Pair(emptySet<Long>(), emptySet<String>()), data.calls, data.contacts) {
+        value = withContext(Dispatchers.Default) {
+            CallIntel.unreturnedMissed(data.calls) to CallIntel.spamNumbers(data.calls) { data.contactFor(it) != null }
+        }
+    }
+    val unreturned = intel.first
+    val spamKeys = intel.second
     val suggestedLabel = stringResource(R.string.suggested_title)
     val notReturnedLabel = stringResource(R.string.not_returned)
     val spamLabel = stringResource(R.string.possible_spam)

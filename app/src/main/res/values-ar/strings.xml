@@ -252,7 +252,7 @@
     <string name="style_auto">تلقائي</string>
     <string name="style_buttons">أزرار</string>
     <string name="style_sliders">سلايدر</string>
-    <string name="incoming_style_footer">الوضع التلقائي يعرض سلايدر الرفض وسلايدر الرد عندما يكون الهاتف مقفلاً، وأزرار الرفض والرد عندما يكون قيد الاستخدام.</string>
+    <string name="incoming_style_footer">الوضع التلقائي يعرض زر رفض ثابت مع شريط اسحب للرد عندما يكون الهاتف مقفلاً، وأزرار الرفض والرد عندما يكون قيد الاستخدام.</string>
     <string name="power_button_section">زر الطاقة</string>
     <string name="power_button_enable">زر الطاقة أثناء المكالمات</string>
     <string name="prevent_lock_end_call">منع القفل من إنهاء المكالمة</string>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -179,15 +180,26 @@ private fun decodeSampled(open: () -> java.io.InputStream?, limit: Int): Bitmap?
     return open()?.use { BitmapFactory.decodeStream(it, null, opts) }
 }
 
+private val backdropCache = android.util.LruCache<String, Bitmap>(2)
+
 private fun loadBackdropBitmap(context: Context, look: CallLook, photoFile: File, contactPhoto: String?): Bitmap? {
     if (look.contactPhoto && contactPhoto != null) {
+        val key = "c:$contactPhoto"
+        backdropCache.get(key)?.let { return it }
         val b = runCatching {
-            decodeSampled({ context.contentResolver.openInputStream(Uri.parse(contactPhoto)) }, 1400)
+            decodeSampled({ context.contentResolver.openInputStream(Uri.parse(contactPhoto)) }, 1080)
         }.getOrNull()
-        if (b != null) return b
+        if (b != null) {
+            backdropCache.put(key, b)
+            return b
+        }
     }
     if (look.bg == BG_PHOTO && photoFile.exists()) {
-        return runCatching { decodeSampled({ photoFile.inputStream() }, 1600) }.getOrNull()
+        val key = "f:${photoFile.path}:${photoFile.lastModified()}"
+        backdropCache.get(key)?.let { return it }
+        val b = runCatching { decodeSampled({ photoFile.inputStream() }, 1080) }.getOrNull()
+        if (b != null) backdropCache.put(key, b)
+        return b
     }
     return null
 }
@@ -206,13 +218,15 @@ fun CallBackdrop(
         value = if (wantsPhoto) withContext(Dispatchers.IO) { loadBackdropBitmap(context, look, photoFile, contactPhoto) } else null
     }
     val radius = max(0.5f, look.blur * 40f * blurScale)
+    // Blur at quarter resolution when the radius is large (4x less GPU work); keep detail for a nearly sharp photo.
+    val blurDownscale = if (radius < 6f) 2f else 4f
     Box(modifier) {
         GradientLayer(look, Modifier.fillMaxSize())
         val shown = bitmap
         if (shown != null) {
             val fade = remember { Animatable(0f) }
             LaunchedEffect(Unit) { fade.animateTo(1f, tween(350)) }
-            AndroidView(
+            key(blurDownscale) { AndroidView(
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value },
                 factory = { ctx ->
                     val root = FrameLayout(ctx)
@@ -223,7 +237,7 @@ fun CallBackdrop(
                     val blur = BlurView(ctx)
                     root.addView(target, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                     root.addView(blur, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-                    blur.setupWith(target, 2f, true).setBlurRadius(radius)
+                    blur.setupWith(target, blurDownscale, true).setBlurRadius(radius)
                     root
                 },
                 update = { root ->
@@ -236,7 +250,7 @@ fun CallBackdrop(
                     }
                     blur.setBlurRadius(radius)
                 },
-            )
+            ) }
         }
         FinishLayer(look, Modifier.fillMaxSize())
     }

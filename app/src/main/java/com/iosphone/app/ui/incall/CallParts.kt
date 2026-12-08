@@ -213,7 +213,7 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
             targetState = mode,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             transitionSpec = {
-                (fadeIn(tween(280)) + scaleIn(tween(280), initialScale = 0.94f)) togetherWith fadeOut(tween(140))
+                fadeIn(tween(200)) togetherWith fadeOut(tween(100))
             },
             label = "callMode",
         ) { m ->
@@ -237,23 +237,24 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                                 labelColor = p.fg,
                                 onComplete = act.accept,
                             )
-                            2 -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                SlideToAnswer(
-                                    label = stringResource(R.string.slide_to_decline),
-                                    icon = IosIcons.CallEnd,
-                                    iconTint = p.decline,
-                                    trackColor = p.decline.copy(alpha = 0.38f),
-                                    labelColor = p.decline,
-                                    onComplete = act.decline,
-                                )
-                                SlideToAnswer(
-                                    label = stringResource(R.string.slide_to_answer),
-                                    icon = IosIcons.Phone,
-                                    iconTint = p.accept,
-                                    trackColor = p.fg.copy(alpha = 0.22f),
-                                    labelColor = p.fg,
-                                    onComplete = act.accept,
-                                )
+                            2 -> Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                BigAction(IosIcons.CallEnd, stringResource(R.string.decline), p.decline, p, act.decline)
+                                Box(Modifier.weight(1f).height(80.dp), contentAlignment = Alignment.Center) {
+                                    SlideToAnswer(
+                                        label = stringResource(R.string.slide_to_answer),
+                                        icon = IosIcons.Phone,
+                                        iconTint = Color.White,
+                                        trackColor = p.fg.copy(alpha = 0.22f),
+                                        labelColor = p.fg,
+                                        onComplete = act.accept,
+                                        thumb = 72.dp,
+                                        thumbColor = p.accept,
+                                    )
+                                }
                             }
                             else -> Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 BigAction(IosIcons.CallEnd, stringResource(R.string.decline), p.decline, p, act.decline)
