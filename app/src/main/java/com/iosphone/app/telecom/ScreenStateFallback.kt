@@ -15,7 +15,7 @@ import android.telecom.Call
 /**
  * Fallback for OEM firmware that never delivers KEYCODE_POWER to accessibility services.
  * Every ACTION_SCREEN_OFF / ACTION_SCREEN_ON is treated as one press and PowerButtonController measures the
- * delta (350 ms) between consecutive ones, so "off, on" quickly after each other is a double press.
+ * delta (PowerButtonController.DOUBLE_PRESS_MS) between consecutive ones, so "off, on" quickly after each other is a double press.
  *
  * Screen changes that are not the button are filtered out:
  *  - proximity sensor (phone at the ear turns the screen off/on by itself)

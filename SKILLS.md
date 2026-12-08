@@ -85,3 +85,9 @@
 ## Other person not recorded: speaker while recording
 - After enabling the accessibility service the mic works but the remote voice is not captured (earpiece audio is not reachable by a normal app). New setting AppSettings.recordSpeaker (default on, Settings > Recording): CallRecorder.begin switches the route to speaker when it is neither speaker nor Bluetooth and sets forcedSpeaker; stop() restores the earpiece through restoreRoute() only if that call is still active.
 - Limitation: with the speaker on, the mic captures the other person at speaker quality and some echo. Bluetooth routes are left alone.
+
+## Decline double press triggered the system flashlight
+- Cause: the decline window was 350 ms, so the user had to press almost as fast as the system's own double-press gesture (flashlight / camera), which also fired.
+- PowerButtonController: DOUBLE_PRESS_MS 350 -> 800; first press now silences immediately, second press inside the window declines (also after the ringer was already silenced); new isSecondPressExpected().
+- PowerButtonAccessibilityService: the second press of a decline double press (DOWN, repeats and UP) is consumed so the system gesture never sees it; every other press is passed through.
+- Limitation: on firmware that never delivers KEYCODE_POWER to accessibility services (ScreenStateFallback path) the press cannot be consumed; the wider window still lets a slower double press avoid the system gesture. Not compiled or tested on a device.

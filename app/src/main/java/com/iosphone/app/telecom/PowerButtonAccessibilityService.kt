@@ -9,11 +9,14 @@ import android.view.accessibility.AccessibilityEvent
 import com.iosphone.app.data.AppSettings
 
 /**
- * Primary way to see the hardware power button. The key is never consumed (we return false), so the screen
- * still locks and the power menu / assistant long-press keep working exactly like the system does.
+ * Primary way to see the hardware power button. Presses are passed through to the system so the screen still
+ * locks and the power menu / assistant long-press keep working. The only press that is consumed is the second
+ * press of a decline double press while a call is ringing, so the system's own double-press gesture
+ * (flashlight / camera) never fires.
  */
 class PowerButtonAccessibilityService : AccessibilityService() {
     private var downAt = 0L
+    private var consuming = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -24,14 +27,20 @@ class PowerButtonAccessibilityService : AccessibilityService() {
         if (event.keyCode != KeyEvent.KEYCODE_POWER) return false
         PowerButtonController.markKeyEvent()
         when (event.action) {
-            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) downAt = event.eventTime
+            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                downAt = event.eventTime
+                consuming = PowerButtonController.isSecondPressExpected()
+            }
             KeyEvent.ACTION_UP -> {
                 // Long press = power menu / assistant, not a "press" for call handling.
                 if (downAt != 0L && event.eventTime - downAt < LONG_PRESS_MS) PowerButtonController.onPress()
                 downAt = 0L
+                val consumed = consuming
+                consuming = false
+                return consumed
             }
         }
-        return false
+        return consuming
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
