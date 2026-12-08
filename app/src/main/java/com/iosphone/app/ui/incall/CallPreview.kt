@@ -36,6 +36,7 @@ private fun previewUi(incoming: Boolean): CallUi = CallUi(
     finished = false,
     others = emptyList(),
     canMerge = false,
+    slide = if (incoming) rememberIncomingSlide() else 0,
 )
 
 @Composable

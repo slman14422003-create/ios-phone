@@ -259,4 +259,21 @@
     <string name="recents_all">All</string>
     <string name="no_favorites">No Favorites</string>
     <string name="system_colors">Follow System Colors (Samsung palette)</string>
+    <string name="slide_to_answer">slide to answer</string>
+    <string name="slide_to_decline">slide to decline</string>
+    <string name="incoming_style">Incoming call style</string>
+    <string name="style_auto">Automatic</string>
+    <string name="style_buttons">Buttons</string>
+    <string name="style_sliders">Sliders</string>
+    <string name="incoming_style_footer">Automatic shows a slider while the phone is locked and Decline / Accept buttons while it is in use.</string>
+    <string name="power_button_section">Side Button</string>
+    <string name="power_button_enable">Side button during calls</string>
+    <string name="prevent_lock_end_call">Prevent Phone Lock to End Call</string>
+    <string name="power_button_footer">While ringing: press once to silence, twice to decline. During a call: press once to end it, unless Prevent Phone Lock to End Call is on.</string>
+    <string name="power_button_accessibility">Accessibility service</string>
+    <string name="power_button_acc_on">On</string>
+    <string name="power_button_acc_off">Off - tap to enable</string>
+    <string name="power_button_acc_footer">Optional. Some phones only deliver the power button to the accessibility service. Without it the app falls back to detecting screen on/off, which is less precise.</string>
+    <string name="power_button_service_label">Phone side button</string>
+    <string name="power_button_service_desc">Lets the phone app silence, decline or end a call with the power button. It only listens to the power key and never reads your screen.</string>
 </resources>

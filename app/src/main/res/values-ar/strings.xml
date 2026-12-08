@@ -246,4 +246,21 @@
     <string name="recents_all">الكل</string>
     <string name="no_favorites">لا توجد مفضلة</string>
     <string name="system_colors">اتباع ألوان النظام (لوحة ألوان سامسونج)</string>
+    <string name="slide_to_answer">اسحب للرد</string>
+    <string name="slide_to_decline">اسحب للرفض</string>
+    <string name="incoming_style">شكل المكالمة الواردة</string>
+    <string name="style_auto">تلقائي</string>
+    <string name="style_buttons">أزرار</string>
+    <string name="style_sliders">سلايدر</string>
+    <string name="incoming_style_footer">الوضع التلقائي يعرض سلايدر عندما يكون الهاتف مقفلاً، وأزرار الرفض والرد عندما يكون قيد الاستخدام.</string>
+    <string name="power_button_section">زر الطاقة</string>
+    <string name="power_button_enable">زر الطاقة أثناء المكالمات</string>
+    <string name="prevent_lock_end_call">منع القفل من إنهاء المكالمة</string>
+    <string name="power_button_footer">أثناء الرنين: ضغطة واحدة لكتم الصوت وضغطتان للرفض. أثناء المكالمة: ضغطة واحدة تنهيها، إلا إذا كان خيار منع القفل من إنهاء المكالمة مفعلاً.</string>
+    <string name="power_button_accessibility">خدمة إمكانية الوصول</string>
+    <string name="power_button_acc_on">مفعّلة</string>
+    <string name="power_button_acc_off">غير مفعّلة - اضغط للتفعيل</string>
+    <string name="power_button_acc_footer">اختياري. بعض الهواتف لا تمرّر زر الطاقة إلا لخدمة إمكانية الوصول. بدونها يعتمد التطبيق على رصد تشغيل الشاشة وإطفائها وهو أقل دقة.</string>
+    <string name="power_button_service_label">زر الهاتف الجانبي</string>
+    <string name="power_button_service_desc">تتيح لتطبيق الهاتف كتم المكالمة أو رفضها أو إنهاءها بزر الطاقة. تستمع لزر الطاقة فقط ولا تقرأ شاشتك.</string>
 </resources>

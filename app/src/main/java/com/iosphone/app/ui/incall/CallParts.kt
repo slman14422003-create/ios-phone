@@ -99,6 +99,8 @@ class CallUi(
     val finished: Boolean,
     val others: List<OtherCall>,
     val canMerge: Boolean,
+    /** 0 = Decline/Accept buttons, 1 = slide to answer, 2 = slide to decline + slide to answer. */
+    val slide: Int = 0,
 )
 
 class CallActions(
@@ -226,9 +228,37 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                             SmallAction(IosIcons.Message, stringResource(R.string.message), p, act.message)
                         }
                         Spacer(Modifier.height(36.dp))
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            BigAction(IosIcons.CallEnd, stringResource(R.string.decline), p.decline, p, act.decline)
-                            BigAction(IosIcons.Phone, stringResource(R.string.accept), p.accept, p, act.accept)
+                        when (ui.slide) {
+                            1 -> SlideToAnswer(
+                                label = stringResource(R.string.slide_to_answer),
+                                icon = IosIcons.Phone,
+                                iconTint = p.accept,
+                                trackColor = p.fg.copy(alpha = 0.22f),
+                                labelColor = p.fg,
+                                onComplete = act.accept,
+                            )
+                            2 -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                SlideToAnswer(
+                                    label = stringResource(R.string.slide_to_decline),
+                                    icon = IosIcons.CallEnd,
+                                    iconTint = p.decline,
+                                    trackColor = p.decline.copy(alpha = 0.38f),
+                                    labelColor = p.decline,
+                                    onComplete = act.decline,
+                                )
+                                SlideToAnswer(
+                                    label = stringResource(R.string.slide_to_answer),
+                                    icon = IosIcons.Phone,
+                                    iconTint = p.accept,
+                                    trackColor = p.fg.copy(alpha = 0.22f),
+                                    labelColor = p.fg,
+                                    onComplete = act.accept,
+                                )
+                            }
+                            else -> Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                BigAction(IosIcons.CallEnd, stringResource(R.string.decline), p.decline, p, act.decline)
+                                BigAction(IosIcons.Phone, stringResource(R.string.accept), p.accept, p, act.accept)
+                            }
                         }
                         Spacer(Modifier.height(36.dp))
                     }
@@ -273,6 +303,8 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                             Column(verticalArrangement = Arrangement.spacedBy(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                                     CallControl(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.speaker), ui.speakerOn, p, onClick = act.speaker)
+                                    // iPhone puts FaceTime here; Android has no equivalent, so this slot is Add Call.
+                                    CallControl(Icons.Filled.PersonAdd, stringResource(R.string.add_call), false, p, onClick = act.addCall)
                                     CallControl(
                                         if (ui.muted) Icons.Filled.MicOff else Icons.Filled.Mic,
                                         stringResource(R.string.mute),
@@ -280,38 +312,29 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                                         p,
                                         onClick = act.mute,
                                     )
-                                    CallControl(Icons.Filled.Dialpad, stringResource(R.string.keypad), false, p, onClick = act.keypad)
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                                    CallControl(
-                                        if (ui.onHold) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                                        stringResource(if (ui.onHold) R.string.resume else R.string.hold),
-                                        ui.onHold,
-                                        p,
-                                        onClick = act.hold,
-                                    )
-                                    CallControl(Icons.Filled.PersonAdd, stringResource(R.string.add_call), false, p, onClick = act.addCall)
-                                    CallControl(IosIcons.Message, stringResource(R.string.message), false, p, onClick = act.message)
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
-                                    if (ui.canMerge) {
-                                        Box {
-                                            CallControl(Icons.Filled.MoreHoriz, stringResource(R.string.more), moreMenu, p) { moreMenu = true }
-                                            GlassMenu(
-                                                expanded = moreMenu,
-                                                onDismiss = { moreMenu = false },
-                                                alignment = Alignment.TopStart,
-                                                offsetY = (-90).dp,
-                                                width = 230.dp,
-                                                items = listOf(MenuItem(stringResource(R.string.merge)) { act.merge() }),
-                                            )
-                                        }
+                                    Box {
+                                        CallControl(Icons.Filled.MoreHoriz, stringResource(R.string.more), moreMenu || ui.onHold, p) { moreMenu = true }
+                                        GlassMenu(
+                                            expanded = moreMenu,
+                                            onDismiss = { moreMenu = false },
+                                            alignment = Alignment.TopStart,
+                                            offsetY = (-90).dp,
+                                            width = 230.dp,
+                                            items = buildList {
+                                                add(MenuItem(stringResource(if (ui.onHold) R.string.resume else R.string.hold)) { act.hold() })
+                                                add(MenuItem(stringResource(R.string.message)) { act.message() })
+                                                if (ui.canMerge) add(MenuItem(stringResource(R.string.merge)) { act.merge() })
+                                            },
+                                        )
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         EndButton(p, 76, act.end)
                                         Spacer(Modifier.height(8.dp))
                                         BasicText(stringResource(R.string.end), style = IosType.caption.copy(color = p.fg))
                                     }
+                                    CallControl(Icons.Filled.Dialpad, stringResource(R.string.keypad), false, p, onClick = act.keypad)
                                 }
                             }
                         }

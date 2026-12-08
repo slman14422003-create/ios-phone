@@ -27,6 +27,8 @@ class InCallActivity : ComponentActivity() {
         AppSettings.init(this)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        // Like iOS: the call screen never times out, so a "screen off" while it shows is the side button.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setBackgroundDrawable(ColorDrawable(0xFF141A25.toInt()))
         com.iosphone.app.util.SmoothDisplay.apply(this)
         enableEdgeToEdge(
@@ -56,6 +58,7 @@ class InCallActivity : ComponentActivity() {
 
     override fun onStop() {
         CallManager.uiVisible = false
+        CallManager.uiHiddenAt = android.os.SystemClock.uptimeMillis()
         CallManager.service?.syncIncoming()
         super.onStop()
     }

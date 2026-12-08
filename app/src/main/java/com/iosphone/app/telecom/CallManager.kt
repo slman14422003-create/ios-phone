@@ -33,6 +33,18 @@ object CallManager {
 
     @Volatile
     var openOnActive = false
+
+    /** SystemClock.uptimeMillis() of the last time the in-call screen went out of view. */
+    @Volatile
+    var uiHiddenAt = 0L
+
+    /** When the current incoming call started ringing (uptimeMillis). */
+    @Volatile
+    var ringStartedAt = 0L
+
+    /** The ringing call whose ringer the user already silenced with the power button. */
+    @Volatile
+    var silencedCall: Call? = null
     private val handler = Handler(Looper.getMainLooper())
 
     private val callback = object : Call.Callback() {
@@ -49,12 +61,14 @@ object CallManager {
     }
 
     fun add(call: Call) {
+        if (call.state == Call.STATE_RINGING) ringStartedAt = android.os.SystemClock.uptimeMillis()
         call.registerCallback(callback)
         calls.add(call)
         tick++
     }
 
     fun remove(call: Call) {
+        if (silencedCall === call) silencedCall = null
         call.unregisterCallback(callback)
         calls.remove(call)
         tick++

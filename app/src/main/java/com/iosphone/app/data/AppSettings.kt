@@ -181,6 +181,18 @@ object AppSettings {
         private set
     var silenceUnknown by mutableStateOf(false)
         private set
+
+    /** 0 = automatic (slider when locked, buttons when unlocked), 1 = buttons, 2 = both sliders. */
+    var incomingStyle by mutableIntStateOf(0)
+        private set
+
+    /** Side/power button handling during calls (needs the accessibility service or the screen-state fallback). */
+    var powerButtonEnabled by mutableStateOf(true)
+        private set
+
+    /** iOS "Prevent Phone Lock to End Call": when true the power button no longer hangs up an active call. */
+    var preventLockToEndCall by mutableStateOf(false)
+        private set
     var notifColor by mutableIntStateOf(0xFF000000.toInt())
         private set
     var quickReplies by mutableStateOf<List<String>?>(null)
@@ -208,6 +220,9 @@ object AppSettings {
         flashOnRing = p.getBoolean("flash_ring", false)
         incomingDisplay = p.getInt("incoming_display", 0).coerceIn(0, 1)
         silenceUnknown = p.getBoolean("silence_unknown", false)
+        incomingStyle = p.getInt("incoming_style", 0).coerceIn(0, 2)
+        powerButtonEnabled = p.getBoolean("power_button_enabled", true)
+        preventLockToEndCall = p.getBoolean("prevent_lock_end_call", false)
         notifColor = p.getInt("notif_color", 0xFF000000.toInt()) or 0xFF000000.toInt()
         quickReplies = p.getString("quick_replies", null)?.split('\u001F')?.filter { it.isNotBlank() }
         val speed = HashMap<Int, SpeedEntry>()
@@ -293,6 +308,21 @@ object AppSettings {
     fun changeNotifColor(value: Int) {
         notifColor = value or 0xFF000000.toInt()
         edit { putInt("notif_color", notifColor) }
+    }
+
+    fun changeIncomingStyle(value: Int) {
+        incomingStyle = value.coerceIn(0, 2)
+        edit { putInt("incoming_style", incomingStyle) }
+    }
+
+    fun changePowerButtonEnabled(value: Boolean) {
+        powerButtonEnabled = value
+        edit { putBoolean("power_button_enabled", value) }
+    }
+
+    fun changePreventLockToEndCall(value: Boolean) {
+        preventLockToEndCall = value
+        edit { putBoolean("prevent_lock_end_call", value) }
     }
 
     fun changeSilenceUnknown(value: Boolean) {

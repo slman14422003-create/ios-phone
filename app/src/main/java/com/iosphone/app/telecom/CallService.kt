@@ -42,6 +42,7 @@ class CallService : InCallService() {
     private var autoAnswer: Runnable? = null
     private var notifiedCall: Call? = null
     private val silenceToken = Any()
+    private var screenFallback: ScreenStateFallback? = null
     private val blink = object : Runnable {
         override fun run() {
             torchOn = !torchOn
@@ -56,9 +57,13 @@ class CallService : InCallService() {
         CallManager.service = this
         io = Executors.newFixedThreadPool(2)
         io?.execute { runCatching { SimManager.list(this) } }
+        screenFallback = ScreenStateFallback(this).also { it.start() }
     }
 
     override fun onDestroy() {
+        screenFallback?.stop()
+        screenFallback = null
+        PowerButtonController.cancelPending()
         main.removeCallbacksAndMessages(silenceToken)
         getSystemService(NotificationManager::class.java)?.cancel(ONGOING_ID)
         stopRingExtras()
@@ -178,6 +183,15 @@ class CallService : InCallService() {
             }
         }
         return false
+    }
+
+    /** Power button, single press while ringing: silence ringer + vibration, the call keeps ringing. */
+    fun silenceByUser(): Boolean {
+        val call = CallManager.calls.firstOrNull { it.state == Call.STATE_RINGING } ?: return false
+        if (CallManager.silencedCall === call) return false
+        CallManager.silencedCall = call
+        silence(call)
+        return true
     }
 
     private fun silence(call: Call) {

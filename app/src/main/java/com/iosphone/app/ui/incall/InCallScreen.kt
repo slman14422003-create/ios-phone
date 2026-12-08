@@ -67,6 +67,7 @@ private class Shown(
 @Composable
 fun InCallScreen(onFinish: () -> Unit, onAddCall: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
+    val slide = rememberIncomingSlide()
     val tick = CallManager.tick
     val ringingCall = CallManager.ringing()
     val ongoingCall = CallManager.ongoing()
@@ -162,6 +163,7 @@ fun InCallScreen(onFinish: () -> Unit, onAddCall: () -> Unit, onMessage: (String
                 OtherCall(oi.displayName ?: PhoneFormat.format(oi.number)) { CallManager.swapTo(other) }
             },
             canMerge = others.isNotEmpty(),
+            slide = slide,
         )
         val act = CallActions(
             decline = { (CallManager.ringing() ?: primary)?.let { CallManager.reject(it) } },

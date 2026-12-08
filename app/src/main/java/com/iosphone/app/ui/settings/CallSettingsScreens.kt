@@ -59,11 +59,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.iosphone.app.R
 import com.iosphone.app.data.AppSettings
 import com.iosphone.app.data.BlockedNumbers
 import com.iosphone.app.data.LocalAppData
 import com.iosphone.app.data.SpeedEntry
+import com.iosphone.app.telecom.PowerButtonAccessibilityService
 import com.iosphone.app.telecom.QuickReply
 import com.iosphone.app.telecom.SimManager
 import com.iosphone.app.telecom.Ussd
@@ -425,6 +427,39 @@ fun AnswerEndScreen() {
             )
         }
         Footer(stringResource(R.string.display_footer))
+        SectionHeader(stringResource(R.string.incoming_style))
+        Card {
+            Segmented(
+                options = listOf(
+                    stringResource(R.string.style_auto),
+                    stringResource(R.string.style_buttons),
+                    stringResource(R.string.style_sliders),
+                ),
+                selected = AppSettings.incomingStyle,
+                onSelect = { AppSettings.changeIncomingStyle(it) },
+            )
+        }
+        Footer(stringResource(R.string.incoming_style_footer))
+        SectionHeader(stringResource(R.string.power_button_section))
+        Card {
+            ToggleRow(stringResource(R.string.power_button_enable), AppSettings.powerButtonEnabled) { AppSettings.changePowerButtonEnabled(it) }
+            Hairline(0.dp)
+            ToggleRow(stringResource(R.string.prevent_lock_end_call), AppSettings.preventLockToEndCall) { AppSettings.changePreventLockToEndCall(it) }
+            Hairline(0.dp)
+            var accOn by remember { mutableStateOf(PowerButtonAccessibilityService.isEnabled(ctx)) }
+            LifecycleResumeEffect(Unit) {
+                accOn = PowerButtonAccessibilityService.isEnabled(ctx)
+                onPauseOrDispose { }
+            }
+            NavRow(
+                stringResource(R.string.power_button_accessibility),
+                stringResource(if (accOn) R.string.power_button_acc_on else R.string.power_button_acc_off),
+            ) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+        Footer(stringResource(R.string.power_button_footer))
+        Footer(stringResource(R.string.power_button_acc_footer))
         SectionHeader(stringResource(R.string.notif_color))
         Card {
             ColorField(stringResource(R.string.notif_color), AppSettings.notifColor) { AppSettings.changeNotifColor(it) }

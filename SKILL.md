@@ -19,6 +19,10 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - Keypad tone is tied to the system: ToneGenerator on STREAM_SYSTEM at full scale, still honours "Dialing keypad tone" and "Touch feedback"; own "Key tone volume" slider, AppSettings.keyVolume and key_volume strings removed.
 - Recents/Search showed old contact names after editing a contact until a scroll or leaving the app: AppData.index/idIndex were plain vars, so rows calling contactFor() never recomposed; they are now mutableStateOf.
 
+- Side/power button (iOS behaviour): PowerButtonController (350 ms double-press logic) fed by PowerButtonAccessibilityService (primary, key events never consumed) and ScreenStateFallback (SCREEN_OFF/ON + proximity guard, registered by CallService). Ringing: 1 press silences (CallService.silenceByUser), 2 presses decline, press after silencing does nothing. Active: 1 press hangs up unless AppSettings.preventLockToEndCall. Settings > Call settings: Incoming call style (Auto/Buttons/Sliders) and Side Button section.
+- Ringing screen: SlideToAnswer.kt (slide to answer / slide to decline, RTL aware). CallUi.slide: 0 buttons, 1 answer slider, 2 both. Automatic = slider while keyguard is locked.
+- Active-call grid now matches iPhone: Speaker | Add Call (FaceTime slot) | Mute, then More (Hold/Message/Merge) | End | Keypad.
+
 ## Notes
 - Outgoing/Incoming filters were removed with the filter menu.
 - Not compiled in the sandbox (no Gradle/network): build in CI and fix any compile errors first.
