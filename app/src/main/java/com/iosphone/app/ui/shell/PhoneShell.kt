@@ -153,7 +153,8 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val r = menuBlur.value
+                        // Steps of 7: the full-screen blur is re-rendered only when a step changes, not every frame.
+                        val r = Math.round(menuBlur.value / 7f) * 7f
                         renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                     },
             ) {

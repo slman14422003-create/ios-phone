@@ -78,12 +78,14 @@ fun InCallScreen(onFinish: () -> Unit, onAddCall: () -> Unit, onMessage: (String
     val primary = if (bannerMode) ongoingCall else CallManager.primary()
     val others = CallManager.calls.filter { it !== primary && !(bannerMode && it === ringingCall) }
     val ringInfo = if (bannerMode && ringingCall != null) CallManager.info(ringingCall) else null
-    val ringLookup by produceState(LookupInfo(null, null), ringInfo?.number) {
+    // The name is taken from the in-memory cache first (the service already looked the caller up when it started
+    // ringing), so the first frame shows the name instead of the bare number; the disk lookup only fills the gaps.
+    val ringLookup by produceState(ringInfo?.number?.let { ContactLookup.peek(context, it) } ?: LookupInfo(null, null), ringInfo?.number) {
         val n = ringInfo?.number.orEmpty()
         value = if (n.isEmpty()) LookupInfo(null, null) else withContext(Dispatchers.IO) { ContactLookup.find(context, n) }
     }
     val info = if (primary != null) CallManager.info(primary) else null
-    val lookup by produceState(LookupInfo(null, null), info?.number) {
+    val lookup by produceState(info?.number?.let { ContactLookup.peek(context, it) } ?: LookupInfo(null, null), info?.number) {
         val n = info?.number.orEmpty()
         value = withContext(Dispatchers.IO) { ContactLookup.find(context, n) }
     }

@@ -26,20 +26,79 @@ private val PALETTE = longArrayOf(0xFFFF9500, 0xFFAF52DE, 0xFF5AC8FA, 0xFFFF2D55
 object SimManager {
     @Volatile private var cache: List<SimInfo>? = null
     @Volatile private var cachedAt = 0L
+    private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var listening = false
 
-    /** Telephony lookups are several binder calls per SIM; cache briefly so tapping call never stalls the UI. */
+    /**
+     * Telephony lookups are several binder calls per SIM. The list is served from memory and refreshed in the
+     * background (the system also tells us when a SIM is added or removed), so tapping call or opening the SIM
+     * menu never waits for them. Only the very first call, or an empty list (permission or SIM may appear), is
+     * read on the calling thread.
+     */
     fun list(context: Context): List<SimInfo> {
         val now = android.os.SystemClock.elapsedRealtime()
-        cache?.let { if (now - cachedAt < 15_000L && it.isNotEmpty()) return it }
+        val held = cache
+        if (held != null) {
+            if (held.isEmpty()) {
+                if (now - cachedAt > 3_000L) return load(context)
+            } else if (now - cachedAt > STALE_MS) {
+                refreshAsync(context)
+            }
+            return held
+        }
+        return load(context)
+    }
+
+    /** Called at start-up: reads the SIMs off the main thread and keeps them current. */
+    fun warm(context: Context) {
+        listen(context.applicationContext)
+        refreshAsync(context.applicationContext)
+    }
+
+    /** The cached list is out of date (a SIM changed): the next [list] returns it and refreshes in the background. */
+    fun invalidate() {
+        cachedAt = 0L
+    }
+
+    private fun load(context: Context): List<SimInfo> {
         val fresh = query(context)
         cache = fresh
-        cachedAt = now
+        cachedAt = android.os.SystemClock.elapsedRealtime()
+        listen(context.applicationContext)
         return fresh
     }
 
-    fun invalidate() {
-        cache = null
+    private fun refreshAsync(context: Context) {
+        if (!refreshing.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        Thread {
+            try {
+                load(app)
+            } finally {
+                refreshing.set(false)
+            }
+        }.start()
     }
+
+    private fun listen(app: Context) {
+        if (listening) return
+        if (app.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
+        listening = true
+        runCatching {
+            val sm = app.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+            sm.addOnSubscriptionsChangedListener(
+                java.util.concurrent.Executors.newSingleThreadExecutor(),
+                object : SubscriptionManager.OnSubscriptionsChangedListener() {
+                    override fun onSubscriptionsChanged() {
+                        refreshing.set(false)
+                        refreshAsync(app)
+                    }
+                },
+            )
+        }.onFailure { listening = false }
+    }
+
+    private const val STALE_MS = 5 * 60_000L
 
     private fun query(context: Context): List<SimInfo> {
         if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
