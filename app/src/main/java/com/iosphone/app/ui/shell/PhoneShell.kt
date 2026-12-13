@@ -160,7 +160,7 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
             ) {
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
-                        translationX = -pushed.value * size.width * Motion.Parallax * sign
+                        translationX = -minOf(pushed.value, 1f - nav.backProgress) * size.width * Motion.Parallax * sign
                     },
                 ) {
                     AnimatedContent(
@@ -177,7 +177,7 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
                         }
                     }
                 }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pushed.value * Motion.PushDim }.background(Color.Black))
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = minOf(pushed.value, 1f - nav.backProgress) * Motion.PushDim }.background(Color.Black))
                 RouteLayer(nav)
             }
             EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
