@@ -407,7 +407,8 @@ fun rememberAppData(): AppData {
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                kotlinx.coroutines.delay(10_000L)
+                // ContactCache already watches the provider and reports changes; this scan is only a safety net.
+                kotlinx.coroutines.delay(45_000L)
                 runCatching { data.guardCheck(context) }
             }
         }
@@ -416,7 +417,8 @@ fun rememberAppData(): AppData {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 runCatching { data.guardCalls(context) }
-                kotlinx.coroutines.delay(1_000L)
+                // The call-log observer reacts at once; this poll only catches a row written late after a call.
+                kotlinx.coroutines.delay(3_000L)
             }
         }
     }

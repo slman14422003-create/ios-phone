@@ -23,6 +23,10 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - Ringing screen: SlideToAnswer.kt (slide to answer / slide to decline, RTL aware). CallUi.slide: 0 buttons, 1 answer slider, 2 both. Automatic = both sliders (decline + answer) while keyguard is locked.
 - Active-call grid now matches iPhone: Speaker | Add Call (FaceTime slot) | Mute, then More (Hold/Message/Merge) | End | Keypad.
 
+- Audit round (data layer, smoothness, navigation between the three apps):
+  - Shared core (identical in all three apps, keep it so): ContactCache sets PRAGMA synchronous=NORMAL (WAL), full comparison runs at most every 120 s (30 s on resume, 20 s after a provider change) instead of every 3-30 s, guard tick 12 s; SuiteBridge.ACTION_WARM + warmPeers() starts the other suite apps' processes (throttled to once per 90 s, from ContactCache's resume hook) so hopping between Phone, Messages and Contacts hits a warm process; SplashGate holds the splash at most 600 ms when the app was opened by a peer (hero/push extras).
+  - Phone: AppData call-log poll 1 s -> 3 s (observer still reacts at once), contacts safety scan 10 s -> 45 s (ContactCache already reports changes). RouteLayer (ui/common/Nav.kt): interactive back gesture for the first page above the base screen (PredictiveBackHandler; the page follows the finger, cancel springs back, release finishes the slide with the normal curve, no second animation after pop); deeper pages keep the animated pop.
+
 ## Notes
 - Outgoing/Incoming filters were removed with the filter menu.
 - Not compiled in the sandbox (no Gradle/network): build in CI and fix any compile errors first.
