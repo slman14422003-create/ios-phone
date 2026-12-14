@@ -296,7 +296,7 @@ fun SpeedDialScreen() {
                 Field(query, { query = it }, stringResource(R.string.search))
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(Modifier.weight(1f)) {
-                    items(rows) { (c, p) ->
+                    items(rows, key = { (c, p) -> c.id.toString() + "|" + p.number }) { (c, p) ->
                         Column(
                             Modifier.fillMaxWidth().pressable(pressedScale = 0.99f) {
                                 AppSettings.changeSpeedDial(slot, SpeedEntry(c.name, p.number))
