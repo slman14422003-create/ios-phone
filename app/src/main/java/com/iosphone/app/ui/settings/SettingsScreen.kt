@@ -136,6 +136,15 @@ fun SettingsScreen() {
                 )
             }
 
+            SectionHeader(stringResource(R.string.liquid_glass))
+            Card {
+                IosSlider(AppSettings.glassClarity, { AppSettings.changeGlassClarity(it) }, Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    BasicText(stringResource(R.string.glass_clear), style = IosType.footnote.copy(color = colors.secondaryLabel), modifier = Modifier.weight(1f))
+                    BasicText(stringResource(R.string.glass_tinted), style = IosType.footnote.copy(color = colors.secondaryLabel))
+                }
+            }
+
             val langContext = LocalContext.current
             var lang by remember { mutableStateOf(LocaleHelper.get(langContext)) }
             val langCodes = listOf("system", "en", "ar")

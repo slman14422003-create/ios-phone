@@ -71,6 +71,11 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import com.iosphone.app.data.AppSettings
+import com.iosphone.app.ui.calls.FavoritesScreen
+import com.iosphone.app.ui.common.LocalOpenSearch
+import com.iosphone.app.ui.common.liquidEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -108,12 +113,26 @@ import com.iosphone.app.ui.search.SearchScreen
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
 
-private class TabSpec(val label: Int, val icon: ImageVector, val external: Boolean = false)
+private class TabSpec(val id: Int, val label: Int, val icon: ImageVector, val external: Boolean = false)
 
-private val tabs = listOf(
-    TabSpec(R.string.tab_recents, Icons.Filled.AccessTime),
-    TabSpec(R.string.tab_contacts, Icons.Filled.AccountCircle, external = true),
-    TabSpec(R.string.tab_keypad, Icons.Filled.Dialpad),
+private const val TAB_RECENTS = 0
+private const val TAB_CONTACTS = 1
+private const val TAB_KEYPAD = 2
+private const val TAB_FAVORITES = 4
+
+/** iOS 26 Unified layout: Calls (favourites row + recents on one page), Contacts, Keypad, plus the floating search button. */
+private val unifiedTabs = listOf(
+    TabSpec(TAB_RECENTS, R.string.calls_title, Icons.Filled.AccessTime),
+    TabSpec(TAB_CONTACTS, R.string.tab_contacts, Icons.Filled.AccountCircle, external = true),
+    TabSpec(TAB_KEYPAD, R.string.tab_keypad, Icons.Filled.Dialpad),
+)
+
+/** Classic layout: Favorites, Recents, Contacts, Keypad. */
+private val classicTabs = listOf(
+    TabSpec(TAB_FAVORITES, R.string.favorites_title, Icons.Filled.Star),
+    TabSpec(TAB_RECENTS, R.string.tab_recents, Icons.Filled.AccessTime),
+    TabSpec(TAB_CONTACTS, R.string.tab_contacts, Icons.Filled.AccountCircle, external = true),
+    TabSpec(TAB_KEYPAD, R.string.tab_keypad, Icons.Filled.Dialpad),
 )
 
 /** Shell state lives in a ViewModel because the content and the glass bar are two separate views (see MainActivity). */
@@ -132,8 +151,13 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
     val colors = Ios.colors
     val data = rememberAppData()
     val nav = vm.nav
-    CompositionLocalProvider(LocalAppData provides data, LocalNav provides nav) {
+    val openSearch = remember(vm) { { vm.searching = true } }
+    CompositionLocalProvider(LocalAppData provides data, LocalNav provides nav, LocalOpenSearch provides openSearch) {
         RequestPermissionsOnce()
+        // The Favorites tab only exists in the Classic layout.
+        LaunchedEffect(AppSettings.recentsLayout) {
+            if (AppSettings.recentsLayout == 1 && vm.tab == TAB_FAVORITES) vm.tab = TAB_RECENTS
+        }
         // Registered before RouteLayer's handler, so an open route still closes first.
         androidx.activity.compose.BackHandler(enabled = vm.searching || vm.tab != 0) {
             if (vm.searching) {
@@ -172,7 +196,8 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
                     ) { page ->
                         when (page) {
                             3 -> SearchScreen(vm.query)
-                            2 -> KeypadScreen(dialNumber)
+                            TAB_KEYPAD -> KeypadScreen(dialNumber)
+                            TAB_FAVORITES -> FavoritesScreen()
                             else -> CallsScreen()
                         }
                     }
@@ -196,6 +221,8 @@ fun PhoneChrome(vm: ShellViewModel) {
         exit = fadeOut(tween(140)) + slideOutVertically(tween(240, easing = IosEase)) { it / 2 },
     ) {
         BottomBar(
+            tabs = if (AppSettings.recentsLayout == 1) unifiedTabs else classicTabs,
+            showSearchButton = AppSettings.recentsLayout == 1,
             tab = vm.tab,
             searching = vm.searching,
             query = vm.query,
@@ -216,6 +243,8 @@ fun PhoneChrome(vm: ShellViewModel) {
 
 @Composable
 private fun BottomBar(
+    tabs: List<TabSpec>,
+    showSearchButton: Boolean,
     tab: Int,
     searching: Boolean,
     query: String,
@@ -239,15 +268,23 @@ private fun BottomBar(
                 GlassSearchField(query, onQuery, Modifier.weight(1f), autoFocus = true)
                 GlassIconButton(Icons.Filled.Close, onClick = { onSearching(false) }, size = 62.dp, iconSize = 24.dp)
             } else {
-                TabPill(tab, onTab, onExternal, Modifier.weight(1f))
-                GlassIconButton(Icons.Filled.Search, onClick = { onSearching(true) }, size = 62.dp, iconSize = 26.dp)
+                TabPill(
+                    tabs,
+                    tabs.indexOfFirst { it.id == tab }.coerceAtLeast(0),
+                    { onTab(tabs[it].id) },
+                    onExternal,
+                    Modifier.weight(1f),
+                )
+                if (showSearchButton) {
+                    GlassIconButton(Icons.Filled.Search, onClick = { onSearching(true) }, size = 62.dp, iconSize = 26.dp)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun TabPill(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = Ios.colors
     val view = LocalView.current
     val density = LocalDensity.current
@@ -348,7 +385,7 @@ private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) ->
                     .clip(CircleShape)
                     // Transparent glass lens: only a faint tint + hairline, the blurred content shows through.
                     .background(if (colors.dark) Color.White.copy(alpha = if (dragging) 0.12f else 0.07f) else Color.Black.copy(alpha = if (dragging) 0.08f else 0.05f))
-                    .border(0.5.dp, if (colors.dark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f), CircleShape),
+                    .liquidEdge(CircleShape, 0.7f),
             )
         }
         Row(Modifier.fillMaxSize()) {
@@ -379,7 +416,7 @@ private fun TabPill(selected: Int, onSelect: (Int) -> Unit, onExternal: (Int) ->
                             },
                             colorFilter = ColorFilter.tint(tint),
                         )
-                        if (index == 0 && unread > 0) {
+                        if (spec.id == TAB_RECENTS && unread > 0) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)

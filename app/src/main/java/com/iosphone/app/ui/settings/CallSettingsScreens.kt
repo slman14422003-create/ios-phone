@@ -72,6 +72,7 @@ import com.iosphone.app.telecom.Ussd
 import com.iosphone.app.ui.common.GlassIconButton
 import com.iosphone.app.ui.common.Hairline
 import com.iosphone.app.ui.common.LocalNav
+import com.iosphone.app.ui.common.Route
 import com.iosphone.app.ui.common.pressable
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
@@ -628,5 +629,35 @@ fun OtherCallsScreen() {
                 }
             }
         }
+    }
+}
+
+
+/** iOS 26 "Manage Filtering": what the Recents filters and the unknown-caller handling do. */
+@Composable
+fun ManageFilteringScreen() {
+    val nav = LocalNav.current
+    SettingsPage(stringResource(R.string.manage_filtering)) {
+        SectionHeader(stringResource(R.string.recents_layout))
+        Card {
+            Segmented(
+                options = listOf(stringResource(R.string.layout_classic), stringResource(R.string.layout_unified)),
+                selected = AppSettings.recentsLayout,
+                onSelect = { AppSettings.changeRecentsLayout(it) },
+            )
+        }
+        Footer(stringResource(R.string.recents_layout_footer))
+        SectionHeader(stringResource(R.string.filter_spam))
+        Card {
+            ToggleRow(stringResource(R.string.spam_detection), AppSettings.spamDetection) { AppSettings.changeSpamDetection(it) }
+        }
+        Footer(stringResource(R.string.spam_detection_footer))
+        SectionHeader(stringResource(R.string.unknown_callers))
+        Card {
+            ToggleRow(stringResource(R.string.silence_unknown), AppSettings.silenceUnknown) { AppSettings.changeSilenceUnknown(it) }
+            Hairline(0.dp)
+            NavRow(stringResource(R.string.blocked_numbers)) { nav.push(Route.Blocked) }
+        }
+        Footer(stringResource(R.string.unknown_callers_footer))
     }
 }

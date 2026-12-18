@@ -276,4 +276,20 @@
     <string name="power_button_acc_footer">Optional. Some phones only deliver the power button to the accessibility service. Without it the app falls back to detecting screen on/off, which is less precise.</string>
     <string name="power_button_service_label">Phone side button</string>
     <string name="power_button_service_desc">Lets the phone app silence, decline or end a call with the power button. It only listens to the power key and never reads your screen.</string>
+
+    <!-- Recents menu (iOS 26/27) -->
+    <string name="layout_classic">Classic</string>
+    <string name="layout_unified">Unified</string>
+    <string name="filter_calls">Calls</string>
+    <string name="filter_spam">Spam</string>
+    <string name="manage_filtering">Manage Filtering</string>
+    <string name="recents_layout">Recents layout</string>
+    <string name="recents_layout_footer">Classic keeps a Favorites tab and the Recents list. Unified puts your Favorites and Recents on one Calls page.</string>
+    <string name="spam_detection">Detect Spam</string>
+    <string name="spam_detection_footer">Unknown numbers that look like spam are flagged in Recents and collected under the Spam filter.</string>
+    <string name="unknown_callers">Unknown callers</string>
+    <string name="unknown_callers_footer">Silenced calls still show in Recents.</string>
+    <string name="liquid_glass">Liquid Glass</string>
+    <string name="glass_clear">Clear</string>
+    <string name="glass_tinted">Tinted</string>
 </resources>

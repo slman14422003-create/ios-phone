@@ -181,6 +181,15 @@ object AppSettings {
         private set
     var silenceUnknown by mutableStateOf(false)
         private set
+    /** Recents layout (iOS 26): 0 = Classic (Favorites tab, Recents list), 1 = Unified (one Calls page with a Favorites row). */
+    var recentsLayout by mutableIntStateOf(1)
+        private set
+    /** Spam filter in Recents / "Possible spam" hints. */
+    var spamDetection by mutableStateOf(true)
+        private set
+    /** iOS 27 Liquid Glass slider: 0 = clear, 1 = fully tinted. */
+    var glassClarity by androidx.compose.runtime.mutableFloatStateOf(0.45f)
+        private set
 
     /** 0 = automatic (slider when locked, buttons when unlocked), 1 = buttons, 2 = both sliders. */
     var incomingStyle by mutableIntStateOf(0)
@@ -220,6 +229,9 @@ object AppSettings {
         flashOnRing = p.getBoolean("flash_ring", false)
         incomingDisplay = p.getInt("incoming_display", 0).coerceIn(0, 1)
         silenceUnknown = p.getBoolean("silence_unknown", false)
+        recentsLayout = p.getInt("recents_layout", 1).coerceIn(0, 1)
+        spamDetection = p.getBoolean("spam_detection", true)
+        glassClarity = p.getFloat("glass_clarity", 0.45f).coerceIn(0f, 1f)
         incomingStyle = p.getInt("incoming_style", 0).coerceIn(0, 2)
         powerButtonEnabled = p.getBoolean("power_button_enabled", true)
         preventLockToEndCall = p.getBoolean("prevent_lock_end_call", false)
@@ -323,6 +335,21 @@ object AppSettings {
     fun changePreventLockToEndCall(value: Boolean) {
         preventLockToEndCall = value
         edit { putBoolean("prevent_lock_end_call", value) }
+    }
+
+    fun changeRecentsLayout(value: Int) {
+        recentsLayout = value.coerceIn(0, 1)
+        edit { putInt("recents_layout", recentsLayout) }
+    }
+
+    fun changeSpamDetection(value: Boolean) {
+        spamDetection = value
+        edit { putBoolean("spam_detection", value) }
+    }
+
+    fun changeGlassClarity(value: Float) {
+        glassClarity = value.coerceIn(0f, 1f)
+        edit { putFloat("glass_clarity", glassClarity) }
     }
 
     fun changeSilenceUnknown(value: Boolean) {

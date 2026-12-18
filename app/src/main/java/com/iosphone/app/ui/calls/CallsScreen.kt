@@ -126,7 +126,19 @@ import com.iosphone.app.telecom.MissedCalls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
+import com.iosphone.app.data.AppSettings
+import com.iosphone.app.ui.common.LocalOpenSearch
+import com.iosphone.app.ui.common.GlassCircleButton
 
+@Immutable
 private class CallGroup(val first: CallEntry, val ids: List<Long>) {
     val count: Int get() = ids.size
 }
@@ -165,54 +177,70 @@ private fun CallsContent() {
     val colors = Ios.colors
     val data = LocalAppData.current
     val nav = LocalNav.current
+    val openSearch = LocalOpenSearch.current
     val call = rememberCaller()
     val scope = rememberCoroutineScope()
-    var filter by rememberSaveable { mutableIntStateOf(0) }
+    val unified = AppSettings.recentsLayout == 1
+    var filter by rememberSaveable { mutableIntStateOf(FILTER_CALLS) }
     var editing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(data.pendingFilter) {
         if (data.pendingFilter >= 0) {
-            filter = if (data.pendingFilter == 1) 1 else 0
+            filter = if (data.pendingFilter == 1) FILTER_MISSED else FILTER_CALLS
             data.pendingFilter = -1
         }
     }
-    var menu by remember { mutableStateOf(false) }
     var openId by remember { mutableLongStateOf(-1L) }
     val listState = rememberLazyListState()
-    LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) openId = -1L }
+    // Read in a flow, not in composition: reading isScrollInProgress in the body recomposed the whole list every time a scroll started or ended.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { if (it) openId = -1L }
+    }
     LaunchedEffect(editing, filter) { openId = -1L }
     val lifecycleOwner = LocalLifecycleOwner.current
     val unreadMissed = data.missedUnread
     LaunchedEffect(filter, unreadMissed, data.resumeCount) {
-        if (filter == 1 && unreadMissed > 0 && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+        if (filter == FILTER_MISSED && unreadMissed > 0 && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             withContext(Dispatchers.IO) { MissedCalls.clear(context) }
             AppData.shared.invalidateCalls()
         }
     }
-    val groups = remember(data.calls, filter) {
+    val spamOn = AppSettings.spamDetection
+    val intel by produceState(Pair(emptySet<Long>(), emptySet<String>()), data.calls, data.contacts, spamOn) {
+        value = withContext(Dispatchers.Default) {
+            CallIntel.unreturnedMissed(data.calls) to
+                (if (spamOn) CallIntel.spamNumbers(data.calls) { data.contactFor(it) != null } else emptySet())
+        }
+    }
+    val unreturned = intel.first
+    val spamKeys = intel.second
+    // Number formatting (libphonenumber) is slow the first time a number is seen: warm the caches off the main thread
+    // so the rows never pay for it while the list is scrolling.
+    LaunchedEffect(data.calls) {
+        withContext(Dispatchers.Default) {
+            for (e in data.calls) {
+                PhoneFormat.format(e.number)
+                PhoneFormat.key(e.number)
+            }
+        }
+    }
+    val groups = remember(data.calls, filter, spamKeys) {
         group(
             data.calls.filter {
                 when (filter) {
-                    1 -> it.isMissed
-                    2 -> it.isOutgoing
-                    3 -> !it.isOutgoing && !it.isMissed
+                    FILTER_MISSED -> it.isMissed
+                    FILTER_SPAM -> PhoneFormat.key(it.number) in spamKeys
                     else -> true
                 }
             },
         )
     }
+    val favorites = remember(data.contacts) { data.contacts.filter { it.starred && it.phones.isNotEmpty() } }
     val view = LocalView.current
-    val intel by produceState(Pair(emptySet<Long>(), emptySet<String>()), data.calls, data.contacts) {
-        value = withContext(Dispatchers.Default) {
-            CallIntel.unreturnedMissed(data.calls) to CallIntel.spamNumbers(data.calls) { data.contactFor(it) != null }
-        }
-    }
-    val unreturned = intel.first
-    val spamKeys = intel.second
-    val suggestedLabel = stringResource(R.string.suggested_title)
     val notReturnedLabel = stringResource(R.string.not_returned)
     val spamLabel = stringResource(R.string.possible_spam)
     val callActionLabel = stringResource(R.string.call_action)
     val messageActionLabel = stringResource(R.string.send_message)
+    val unknownLabel = stringResource(R.string.unknown)
     val rowPlacement = remember {
         spring<IntOffset>(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = IntOffset.VisibilityThreshold)
     }
@@ -220,13 +248,13 @@ private fun CallsContent() {
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         isDefault = DefaultDialer.isDefault(context)
     }
-    val titles = listOf(R.string.calls_title, R.string.missed, R.string.outgoing, R.string.incoming)
-    val callsTitle = stringResource(R.string.tab_recents)
-    val allCallsLabel = stringResource(R.string.all_calls)
-    val missedLabel = stringResource(R.string.missed)
-    val outgoingLabel = stringResource(R.string.outgoing)
-    val incomingLabel = stringResource(R.string.incoming)
-    val voicemailLabel = stringResource(R.string.voicemail_title)
+    val recentsTitle = stringResource(R.string.tab_recents)
+    val callsTitle = stringResource(R.string.calls_title)
+    val sectionTitle = when (filter) {
+        FILTER_MISSED -> stringResource(R.string.missed)
+        FILTER_SPAM -> stringResource(R.string.filter_spam)
+        else -> recentsTitle
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().background(colors.background),
@@ -245,20 +273,73 @@ private fun CallsContent() {
                     accent = colors.tint,
                     modifier = Modifier.align(Alignment.CenterStart),
                 )
-                RecentsSegment(
-                    selected = if (filter == 1) 1 else 0,
-                    onSelect = { filter = it },
+                if (unified) {
+                    BasicText(
+                        callsTitle,
+                        style = IosType.headline.copy(color = colors.label),
+                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { nav.push(Route.Settings) }),
+                    )
+                }
+                RecentsFilterButton(
+                    filter = filter,
+                    onFilter = { filter = it },
+                    layout = AppSettings.recentsLayout,
+                    onLayout = { AppSettings.changeRecentsLayout(it) },
+                    onManage = { nav.push(Route.ManageFiltering) },
+                    modifier = Modifier.align(Alignment.CenterEnd),
                 )
             }
         }
-        item(key = "title") {
-            BasicText(
-                callsTitle,
-                style = IosType.largeTitle.copy(color = colors.label),
-                modifier = Modifier
-                    .padding(start = 16.dp, top = 4.dp, bottom = 10.dp)
-                    .combinedClickable(onClick = {}, onLongClick = { nav.push(Route.Settings) }),
-            )
+        if (unified) {
+            if (favorites.isNotEmpty() && filter == FILTER_CALLS) {
+                item(key = "favorites", contentType = "favorites") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+                    ) {
+                        items(favorites, key = { it.id }, contentType = { "fav" }) { c ->
+                            FavoriteTile(c) { call(c.phones.first().number) }
+                        }
+                    }
+                }
+            }
+            item(key = "title", contentType = "section") {
+                BasicText(
+                    sectionTitle,
+                    style = IosType.title1.copy(color = colors.label, fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+                        .combinedClickable(onClick = {}, onLongClick = { nav.push(Route.Settings) }),
+                )
+            }
+        } else {
+            item(key = "title", contentType = "section") {
+                BasicText(
+                    sectionTitle,
+                    style = IosType.largeTitle.copy(color = colors.label),
+                    modifier = Modifier
+                        .padding(start = 16.dp, top = 4.dp, bottom = 10.dp)
+                        .combinedClickable(onClick = {}, onLongClick = { nav.push(Route.Settings) }),
+                )
+            }
+            item(key = "search", contentType = "search") {
+                Row(
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(colors.searchFill)
+                        .clickable { openSearch() }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(Icons.Filled.Search, null, Modifier.size(18.dp), colorFilter = ColorFilter.tint(colors.secondaryLabel))
+                    Spacer(Modifier.width(8.dp))
+                    BasicText(stringResource(R.string.search), style = IosType.body.copy(color = colors.secondaryLabel))
+                }
+            }
         }
         if (!isDefault) {
             item(key = "default") {
@@ -305,10 +386,11 @@ private fun CallsContent() {
             }
             val hint = when {
                 g.first.id in unreturned -> notReturnedLabel
-                contact == null && g.first.name == null && PhoneFormat.key(g.first.number) in spamKeys -> spamLabel
+                spamOn && contact == null && g.first.name == null && PhoneFormat.key(g.first.number) in spamKeys -> spamLabel
                 else -> null
             }
-            Box(Modifier.animateItem(placementSpec = rowPlacement)) {
+            // Only the placement is animated (a deleted row closing up); a fade on every row made scrolling heavier.
+            Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement)) {
                 SwipeRow(
                     rowKey = g.first.id,
                     openKey = openId,
@@ -328,10 +410,13 @@ private fun CallsContent() {
                     CallRow(
                         g = g,
                         contact = contact,
+                        unified = unified,
                         editing = editing,
                         hint = hint,
                         hintIsSpam = hint == spamLabel,
-                        onClick = startCall,
+                        unknownLabel = unknownLabel,
+                        onClick = if (unified) null else startCall,
+                        onCall = startCall,
                         onLongClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             menu = true
@@ -370,21 +455,36 @@ private fun CallsContent() {
     }
 }
 
+/** Big rounded Favorites tile of the Unified layout: photo full bleed, or a soft tile with the avatar in the middle. */
 @Composable
-private fun FavoriteChip(c: Contact, onClick: () -> Unit) {
+private fun FavoriteTile(c: Contact, onClick: () -> Unit) {
     val colors = Ios.colors
-    Column(
-        Modifier.width(72.dp).pressable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Avatar(c.name, c.thumbUri, 64.dp)
+    Column(Modifier.width(88.dp).pressable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        val shape = RoundedCornerShape(22.dp)
+        if (c.thumbUri != null) {
+            Avatar(c.name, c.thumbUri, 106.dp, Modifier.size(88.dp, 106.dp), shape)
+        } else {
+            Box(
+                Modifier
+                    .size(88.dp, 106.dp)
+                    .clip(shape)
+                    .background(if (colors.dark) Color(0xFF2A2740) else Color(0xFFECE8FA)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Avatar(c.name, null, 54.dp)
+            }
+        }
         Spacer(Modifier.height(6.dp))
-        BasicText(
-            c.name.split(' ').first(),
-            style = IosType.footnote.copy(color = colors.label, textAlign = TextAlign.Center),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(IosIcons.Phone, null, Modifier.size(11.dp), colorFilter = ColorFilter.tint(colors.secondaryLabel))
+            Spacer(Modifier.width(4.dp))
+            BasicText(
+                c.name.trim().split(' ').firstOrNull().orEmpty(),
+                style = IosType.footnote.copy(color = colors.secondaryLabel),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -393,10 +493,13 @@ private fun FavoriteChip(c: Contact, onClick: () -> Unit) {
 private fun CallRow(
     g: CallGroup,
     contact: Contact?,
+    unified: Boolean,
     editing: Boolean,
     hint: String?,
     hintIsSpam: Boolean,
-    onClick: () -> Unit,
+    unknownLabel: String,
+    onClick: (() -> Unit)?,
+    onCall: () -> Unit,
     onLongClick: () -> Unit,
     onInfo: (com.iosuite.core.Hero?) -> Unit,
     onDelete: () -> Unit,
@@ -405,14 +508,16 @@ private fun CallRow(
     val e = g.first
     val heroAvatar = com.iosuite.core.rememberHeroAnchor()
     val heroName = com.iosuite.core.rememberHeroAnchor()
-    val unknownLabel = stringResource(R.string.unknown)
     val isNumberTitle = contact?.name == null && e.name == null
+    val displayName = contact?.name ?: e.name ?: ""
     val title = (contact?.name ?: e.name ?: PhoneFormat.format(e.number).ifEmpty { unknownLabel }) +
         if (g.count > 1) " (" + g.count + ")" else ""
     val label = labelText(contact?.phones?.firstOrNull { PhoneFormat.key(it.number) == PhoneFormat.key(e.number) }?.label ?: "mobile")
-    Column(Modifier.fillMaxWidth().combinedClickable(enabled = !editing, onClick = onClick, onLongClick = onLongClick)) {
+    val openInfo = { onInfo(com.iosuite.core.heroOf(displayName, contact?.thumbUri, heroAvatar, heroName)) }
+    val rowClick = onClick ?: openInfo
+    Column(Modifier.fillMaxWidth().combinedClickable(enabled = !editing, onClick = rowClick, onLongClick = onLongClick)) {
         Row(
-            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (editing) {
@@ -424,22 +529,30 @@ private fun CallRow(
                 }
                 Spacer(Modifier.width(12.dp))
             }
+            Avatar(displayName, contact?.thumbUri, 48.dp, Modifier.com_heroAnchor(heroAvatar))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
+                BasicText(
+                    title,
+                    style = IosType.body.copy(color = if (e.isMissed) colors.red else colors.label, fontWeight = FontWeight.Medium)
+                        .let { if (isNumberTitle) it.ltr() else it.autoDir() },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.com_heroAnchor(heroName),
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (e.isOutgoing && !e.isMissed) {
-                        Image(IosIcons.Phone, null, Modifier.size(12.dp), colorFilter = ColorFilter.tint(colors.secondaryLabel))
-                        Spacer(Modifier.width(5.dp))
+                    val dirIcon = when {
+                        e.isMissed -> Icons.AutoMirrored.Filled.CallMissed
+                        e.isOutgoing -> Icons.AutoMirrored.Filled.CallMade
+                        else -> Icons.AutoMirrored.Filled.CallReceived
                     }
-                    BasicText(
-                        title,
-                        style = IosType.body.copy(color = if (e.isMissed) colors.red else colors.label, fontWeight = FontWeight.Medium)
-                            .let { if (isNumberTitle) it.ltr() else it.autoDir() },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.com_heroAnchor(heroName),
+                    Image(
+                        dirIcon,
+                        null,
+                        Modifier.size(13.dp),
+                        colorFilter = ColorFilter.tint(if (e.isMissed) colors.red else colors.secondaryLabel),
                     )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(4.dp))
                     BasicText(label, style = IosType.callout.copy(color = colors.secondaryLabel), maxLines = 1)
                     if (hint != null) {
                         BasicText(
@@ -450,18 +563,36 @@ private fun CallRow(
                     }
                 }
             }
-            BasicText(Formats.callDate(e.date), style = IosType.callout.copy(color = colors.secondaryLabel))
-            Spacer(Modifier.width(10.dp))
-            Image(
-                Icons.Outlined.Info,
-                null,
-                Modifier.size(26.dp).clip(CircleShape).com_heroAnchor(heroAvatar).clickable {
-                    onInfo(com.iosuite.core.heroOf(contact?.name ?: e.name ?: "", contact?.thumbUri, heroAvatar, heroName))
-                },
-                colorFilter = ColorFilter.tint(colors.tint),
-            )
+            BasicText(Formats.callDate(e.date), style = IosType.callout.copy(color = colors.secondaryLabel), maxLines = 1)
+            if (!editing) {
+                Spacer(Modifier.width(10.dp))
+                if (unified) {
+                    // iOS 26 Unified: a round call button on every row.
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(if (colors.dark) Color(0xFF2C2C2E) else Color(0xFFF0F0F3))
+                            .clickable(onClick = onCall),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(IosIcons.Phone, null, Modifier.size(19.dp), colorFilter = ColorFilter.tint(colors.tint))
+                    }
+                } else {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(colors.tint.copy(alpha = 0.10f))
+                            .clickable(onClick = { openInfo() }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(Icons.Outlined.Info, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colors.tint))
+                    }
+                }
+            }
         }
-        Hairline(if (editing) 52.dp else 16.dp)
+        Hairline(if (editing) 112.dp else 76.dp)
     }
 }
 
@@ -513,6 +644,9 @@ private fun SwipeRow(
     }
 
     val isOpen by remember(openKey, rowKey) { derivedStateOf { x < -1f && openKey == rowKey } }
+    // The action buttons (two labels, icons) are only composed while the row is actually moved: composing them for
+    // every visible row cost three text layouts per row while scrolling. derivedStateOf only invalidates on the flip.
+    val showActions by remember { derivedStateOf { x != 0f } }
 
     Box(
         Modifier
@@ -556,61 +690,63 @@ private fun SwipeRow(
                 )
             },
     ) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .drawBehind {
-                    if (x > 0f) {
-                        val w = x.coerceAtMost(size.width)
-                        val left = if (sign < 0f) size.width - w else 0f
-                        drawRect(colors.green, topLeft = Offset(left, 0f), size = Size(w, size.height))
-                    }
-                },
-        ) {
+        if (showActions) {
             Box(
                 Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(72.dp)
-                    .graphicsLayer {
-                        val progress = (x / callThresholdPx).coerceIn(0f, 1f)
-                        alpha = if (x > 0f) progress else 0f
-                        val s = 0.6f + 0.4f * progress
-                        scaleX = s
-                        scaleY = s
+                    .matchParentSize()
+                    .drawBehind {
+                        if (x > 0f) {
+                            val w = x.coerceAtMost(size.width)
+                            val left = if (sign < 0f) size.width - w else 0f
+                            drawRect(colors.green, topLeft = Offset(left, 0f), size = Size(w, size.height))
+                        }
                     },
-                contentAlignment = Alignment.Center,
             ) {
-                Image(Icons.Filled.Call, null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(Color.White))
-            }
-            Row(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .graphicsLayer { alpha = if (x < 0f) 1f else 0f },
-            ) {
-                if (canContact) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .width(72.dp)
+                        .graphicsLayer {
+                            val progress = (x / callThresholdPx).coerceIn(0f, 1f)
+                            alpha = if (x > 0f) progress else 0f
+                            val s = 0.6f + 0.4f * progress
+                            scaleX = s
+                            scaleY = s
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(Icons.Filled.Call, null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(Color.White))
+                }
+                Row(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .graphicsLayer { alpha = if (x < 0f) 1f else 0f },
+                ) {
+                    if (canContact) {
+                        SwipeAction(
+                            label = stringResource(R.string.send_message),
+                            icon = IosIcons.Message,
+                            color = colors.tint,
+                            onClick = {
+                                onMessage()
+                                settleTo(0f)
+                                currentOnClosed()
+                            },
+                        )
+                    }
                     SwipeAction(
-                        label = stringResource(R.string.send_message),
-                        icon = IosIcons.Message,
-                        color = colors.tint,
+                        label = stringResource(R.string.swipe_delete),
+                        icon = Icons.Filled.Delete,
+                        color = colors.red,
                         onClick = {
-                            onMessage()
+                            onDelete()
                             settleTo(0f)
                             currentOnClosed()
                         },
                     )
                 }
-                SwipeAction(
-                    label = stringResource(R.string.swipe_delete),
-                    icon = Icons.Filled.Delete,
-                    color = colors.red,
-                    onClick = {
-                        onDelete()
-                        settleTo(0f)
-                        currentOnClosed()
-                    },
-                )
             }
         }
         Box(
@@ -655,35 +791,5 @@ private fun SwipeAction(label: String, icon: ImageVector, color: Color, onClick:
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun RecentsSegment(selected: Int, onSelect: (Int) -> Unit) {
-    val colors = Ios.colors
-    val labels = listOf(stringResource(R.string.recents_all), stringResource(R.string.missed))
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFE9E9EB))
-            .padding(2.dp),
-    ) {
-        labels.forEachIndexed { i, text ->
-            val on = i == selected
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (on) (if (colors.dark) Color(0xFF48484A) else Color.White) else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 22.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text,
-                    style = IosType.callout.copy(color = colors.label, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
-                    maxLines = 1,
-                )
-            }
-        }
     }
 }

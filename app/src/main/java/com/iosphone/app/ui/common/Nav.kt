@@ -41,6 +41,7 @@ import com.iosphone.app.ui.settings.AnswerEndScreen
 import com.iosphone.app.ui.settings.BlockedScreen
 import com.iosphone.app.ui.settings.CallStyleScreen
 import com.iosphone.app.ui.settings.OtherCallsScreen
+import com.iosphone.app.ui.settings.ManageFilteringScreen
 import com.iosphone.app.ui.settings.QuickRepliesScreen
 import com.iosphone.app.ui.settings.SettingsScreen
 import com.iosphone.app.ui.settings.SpeedDialScreen
@@ -57,6 +58,7 @@ sealed interface Route {
     data object AnswerEnd : Route
     data object Supplementary : Route
     data object OtherCalls : Route
+    data object ManageFiltering : Route
 }
 
 class Nav {
@@ -92,6 +94,9 @@ class Nav {
 }
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("Nav missing") }
+
+/** Opens the search screen (the Classic Recents layout has a search field at the top of the page). */
+val LocalOpenSearch = staticCompositionLocalOf<() -> Unit> { {} }
 
 private data class Page(val route: Route?, val depth: Int)
 
@@ -167,6 +172,7 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
                     Route.AnswerEnd -> AnswerEndScreen()
                     Route.Supplementary -> SupplementaryScreen()
                     Route.OtherCalls -> OtherCallsScreen()
+                    Route.ManageFiltering -> ManageFilteringScreen()
                 }
             }
         } else {
