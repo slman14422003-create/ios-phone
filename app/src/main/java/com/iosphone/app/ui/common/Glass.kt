@@ -1,19 +1,6 @@
 package com.iosphone.app.ui.common
 
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawOutline
-import com.iosphone.app.data.AppSettings
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.AnimatedVisibility
@@ -33,9 +20,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -46,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -65,11 +54,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -78,6 +72,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.iosphone.app.data.AppSettings
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
 
@@ -207,18 +202,23 @@ fun GlassBox(
     }
 }
 
-fun Modifier.iosRow(onClick: () -> Unit): Modifier = composed {
+fun Modifier.iosRow(onClick: () -> Unit): Modifier = iosRow(null, onClick)
+
+fun Modifier.iosRow(onLongClick: (() -> Unit)?, onClick: () -> Unit): Modifier = composed {
     var pressed by remember { mutableStateOf(false) }
     val tint = Ios.colors.fill
+    val longPress: ((androidx.compose.ui.geometry.Offset) -> Unit)? =
+        onLongClick?.let { cb -> { _: androidx.compose.ui.geometry.Offset -> cb() } }
     this
         .drawBehind { if (pressed) drawRect(tint) }
-        .pointerInput(onClick) {
+        .pointerInput(onClick, onLongClick) {
             detectTapGestures(
                 onPress = {
                     pressed = true
                     tryAwaitRelease()
                     pressed = false
                 },
+                onLongPress = longPress,
                 onTap = { onClick() },
             )
         }
@@ -252,7 +252,7 @@ fun Modifier.pressable(enabled: Boolean = true, pressedScale: Float = 0.93f, onC
 
 /** Interactive Liquid Glass press: the glass swells under the finger, lights up and settles back with a soft bounce. */
 @Composable
-private fun rememberGlassPress(): Triple<MutableInteractionSource, androidx.compose.runtime.State<Float>, androidx.compose.runtime.State<Float>> {
+internal fun rememberGlassPress(): Triple<MutableInteractionSource, androidx.compose.runtime.State<Float>, androidx.compose.runtime.State<Float>> {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
@@ -277,11 +277,13 @@ fun GlassIconButton(
     iconSize: Dp = 22.dp,
     tint: Color? = null,
     enabled: Boolean = true,
+    overlay: Color? = null,
 ) {
     val colors = Ios.colors
     val (source, scale, lit) = rememberGlassPress()
     GlassBox(
         shape = CircleShape,
+        overlay = overlay,
         modifier = modifier
             .size(size)
             .alpha(if (enabled) 1f else 0.4f)
@@ -297,7 +299,7 @@ fun GlassIconButton(
     }
 }
 
-/** Same glass button with any content (used for the Recents filter button, whose icon is drawn). */
+/** Same glass button with any content. */
 @Composable
 fun GlassCircleButton(
     onClick: () -> Unit,
@@ -324,13 +326,22 @@ fun GlassCircleButton(
 }
 
 @Composable
-fun GlassTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color? = null, bold: Boolean = false) {
+fun GlassTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Color? = null,
+    bold: Boolean = false,
+    height: Dp = 44.dp,
+    overlay: Color? = null,
+) {
     val colors = Ios.colors
     val (source, scale, lit) = rememberGlassPress()
     GlassBox(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(height / 2),
+        overlay = overlay,
         modifier = modifier
-            .height(44.dp)
+            .height(height)
             .widthIn(min = 44.dp)
             .graphicsLayer {
                 scaleX = scale.value
@@ -367,7 +378,6 @@ fun GlassMenu(
     offsetY: Dp = 52.dp,
     width: Dp = 250.dp,
     positionProvider: androidx.compose.ui.window.PopupPositionProvider? = null,
-    header: String? = null,
 ) {
     DisposableEffect(expanded) {
         if (expanded) ScreenBlur.count++
@@ -378,12 +388,6 @@ fun GlassMenu(
     val density = LocalDensity.current
     val offset = with(density) { IntOffset(0, offsetY.roundToPx()) }
     val visible = remember { MutableTransitionState(false).apply { targetState = true } }
-    val dismissNow by rememberUpdatedState(onDismiss)
-    // The menu leaves with its own animation: only when it has fully gone is the caller told to drop it.
-    LaunchedEffect(visible.currentState, visible.targetState) {
-        if (!visible.targetState && !visible.currentState) dismissNow()
-    }
-    val close: () -> Unit = { visible.targetState = false }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val origin = when {
         positionProvider != null -> TransformOrigin(0.5f, 0.5f)
@@ -393,36 +397,22 @@ fun GlassMenu(
     val body: @Composable () -> Unit = {
         AnimatedVisibility(
             visibleState = visible,
-            enter = fadeIn(tween(110)) + scaleIn(
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 430f),
-                initialScale = 0.4f,
+            enter = fadeIn(tween(140)) + scaleIn(
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+                initialScale = 0.8f,
                 transformOrigin = origin,
             ),
-            exit = fadeOut(tween(130)) + scaleOut(
-                animationSpec = tween(170, easing = FastOutSlowInEasing),
-                targetScale = 0.6f,
-                transformOrigin = origin,
-            ),
+            exit = fadeOut(tween(90)),
         ) {
             Column(Modifier.width(width).menuSurface(RoundedCornerShape(24.dp)).padding(vertical = 8.dp)) {
-                if (header != null) {
-                    BasicText(
-                        header,
-                        style = IosType.footnote.copy(color = colors.secondaryLabel, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-                    )
-                    Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
-                }
                 items.forEachIndexed { index, item ->
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .height(46.dp)
                             .pressable(pressedScale = 0.98f) {
+                                onDismiss()
                                 item.onClick()
-                                close()
                             }
                             .padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -457,7 +447,7 @@ fun GlassMenu(
     if (positionProvider != null) {
         Popup(
             popupPositionProvider = positionProvider,
-            onDismissRequest = close,
+            onDismissRequest = onDismiss,
             properties = PopupProperties(focusable = true),
             content = body,
         )
@@ -465,7 +455,7 @@ fun GlassMenu(
         Popup(
             alignment = alignment,
             offset = offset,
-            onDismissRequest = close,
+            onDismissRequest = onDismiss,
             properties = PopupProperties(focusable = true),
             content = body,
         )

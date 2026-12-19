@@ -12,7 +12,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "IosPhone"
+rootProject.name = "IosContacts"
 include(":app")
 include(":core")
 include(":blurview")

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.iosphone.app.benchmark"
+    namespace = "com.iosphone.contacts.benchmark"
     compileSdk = 36
 
     compileOptions {

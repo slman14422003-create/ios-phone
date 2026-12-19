@@ -1,31 +1,31 @@
 ---
-name: ios-phone-progress
-description: Progress log for the ios-phone Android project (com.iosphone.app). Read before continuing any task on this project.
+name: ios-contacts-progress
+description: Progress log for the ios-contacts Android project (com.iosphone.app contacts module). Read before continuing any task on this project.
 ---
 
-# ios-phone progress
+# ios-contacts progress
 
 ## Done
-- Recents screen (CallsScreen.kt): title "Recents", Suggested and Favorites rows removed, gear and filter icons removed, centered All/Missed segmented control next to Edit, outgoing handset icon left of the name for outgoing calls only, long-press on the title opens Settings.
-- Bottom bar is the original iOS 26 floating glass pill (3 tabs: Recents, Contacts, Keypad) plus separate floating search button. User explicitly rejected a docked 5-tab bar; do not reintroduce it.
-- Voicemail screen (VoicemailScreen) still exists but has no entry point since the filter menu was removed.
-- Nickname search added (Contact.nickname, ContactsRepository, ContactSearch).
-- Incoming-call popup (CallBanner.kt) redesigned: takes color from the incoming call look (gradient of backdropColors + dim, palette text/accept/decline colors).
-- CallLook.systemColors: "Follow System Colors" toggle in Call Style > Background; uses Android/Samsung system accent palette (system_accent1/2/3) in backdropColors for both full screen and popup.
-- Incoming-call heads-up notification (res/layout/notif_incoming.xml): number/name is one line with auto-sizing text (ellipsis fallback), buttons 40dp, minHeight 64dp, so the number no longer wraps to two lines and the accept/decline buttons are no longer clipped.
-- Instant contact sync: SuiteBridge.ACTION_CONTACTS_CHANGED + Handler.onContactsChanged; PhoneBridge calls ContactCache.syncNow(); ContactCache debounce 120ms (max wait 800ms). core/ is identical in ios-phone and ios-contacts, keep it so.
-- Recents did not refresh until the screen was touched: AppData.guardCalls polls a cheap call-log fingerprint (CallLogRepository.stamp) every 1 s while RESUMED and reloads on change; observer debounce 250 -> 100 ms.
-- Back from the search screen now closes search (and Back from Keypad returns to Recents) instead of leaving the app: BackHandler in PhoneContent (PhoneShell.kt), lower priority than RouteLayer's handler.
-- Keypad tone is tied to the system: ToneGenerator on STREAM_SYSTEM at full scale, still honours "Dialing keypad tone" and "Touch feedback"; own "Key tone volume" slider, AppSettings.keyVolume and key_volume strings removed.
-- Recents/Search showed old contact names after editing a contact until a scroll or leaving the app: AppData.index/idIndex were plain vars, so rows calling contactFor() never recomposed; they are now mutableStateOf.
+- Nickname search: Contact.nickname field, loaded in ContactsRepository, indexed in ContactSearch. Phone number search already existed.
+- Instant sync with Phone: ContactsWriter (save, delete, deleteMany, merge, setStarred) calls changed() -> ContactCache.syncNow() and SuiteBridge.notifyContactsChanged() (debounced 150ms). New ContactsBridge handler registered in ContactsApp so the app also receives the signal from Phone/Messages (before, SuiteBridge.handler was null here and every message was rejected).
+- core/ is identical to ios-phone's core/: ACTION_CONTACTS_CHANGED, syncNow(), faster debounce. Keep both copies in sync.
 
-- Side/power button (iOS behaviour): PowerButtonController (800 ms double-press window) fed by PowerButtonAccessibilityService (primary, key events passed through except the 2nd press of a decline double press) and ScreenStateFallback (SCREEN_OFF/ON + proximity guard, registered by CallService). Ringing: 1st press silences immediately (CallService.silenceByUser), 2nd press within the window declines. Active: 1 press hangs up unless AppSettings.preventLockToEndCall. Settings > Call settings: Incoming call style (Auto/Buttons/Sliders) and Side Button section.
-- Ringing screen: SlideToAnswer.kt (slide to answer / slide to decline, RTL aware). CallUi.slide: 0 buttons, 1 answer slider, 2 both. Automatic = both sliders (decline + answer) while keyguard is locked.
-- Active-call grid now matches iPhone: Speaker | Add Call (FaceTime slot) | Mute, then More (Hold/Message/Merge) | End | Keypad.
+- Audit + Simple-Contacts port (this round):
+  - Data loss fixed: saving a contact no longer drops prefix/middle/suffix, phonetic name, job title, nickname, phone/email types and custom labels (the old code turned every label into "other" on Arabic devices). ContactsWriter.save(context, existing, Draft, PhotoChange, account); IM, ringtone, groups and other apps' rows are never touched by a save.
+  - Contact model now has: prefix, middle, suffix, nickname, jobTitle, addresses, events (birthday/anniversary), websites, ims, groupIds, sources, ringtone. ContactPhone/ContactEmail keep `type` + `custom`.
+  - Editor rewritten: all fields above, type menus with custom labels, date picker, photo pick/remove, groups checklist, account chooser for new contacts, delete with confirmation, double-save guard, contacts hidden from the list are loaded from the provider (before, they were treated as new and duplicated).
+  - Detail screen: nickname, title, addresses (maps), websites, dates, IM, groups, ringtone picker, home-screen shortcut, send email, delete with confirmation; no longer closes by itself for contacts hidden by a filter.
+  - Groups (Settings > Groups): create, rename, delete, members add/remove, message/email the whole group. Selection bar "more": favourite/unfavourite, add to group, message, email.
+  - Contact sources screen: hide accounts, default account for new contacts/groups/imports (AppSettings.hiddenSources, defaultSource; AppData.visible filters).
+  - vCard: BOM, escapes and quoted-printable fixed; reads/writes nickname, title, addresses, birthday/anniversary, urls, photos; batched import (ContactsWriter.saveMany); streamed export, optional photos, export-all reads the provider so hidden contacts are included.
+  - Import from "open/share .vcf" no longer runs twice (effect restart cancelled it); search handles "+966 55", local 0-prefixed numbers, emails, addresses, notes; SideIndex crash on empty list; pick of a phone with no number is silent no more.
+  - New settings: show numbers under names, confirm before calling, export photos. New intent filters: SHOW_OR_CREATE_CONTACT (tel/mailto), QUICK_CONTACT. Arabic strings added for all new text and for the copy_* strings that were missing.
+- WhatsApp: util/WhatsApp.kt opens wa.me chat (WhatsApp or Business, number converted to international form with PhoneNumberUtils); shown in the number long-press menu and as an action row in the detail screen; <queries> added in the manifest.
+- Not ported from Simple-Contacts (ideas for later): scheduled auto backup, import into a chosen account, other social apps (Signal/Telegram), blocked numbers screen, per-field visibility settings, IM editing.
 
 - Audit round (data layer, smoothness, navigation between the three apps):
   - Shared core (identical in all three apps, keep it so): ContactCache sets PRAGMA synchronous=NORMAL (WAL), full comparison runs at most every 120 s (30 s on resume, 20 s after a provider change) instead of every 3-30 s, guard tick 12 s; SuiteBridge.ACTION_WARM + warmPeers() starts the other suite apps' processes (throttled to once per 90 s, from ContactCache's resume hook) so hopping between Phone, Messages and Contacts hits a warm process; SplashGate holds the splash at most 600 ms when the app was opened by a peer (hero/push extras).
-  - Phone: AppData call-log poll 1 s -> 3 s (observer still reacts at once), contacts safety scan 10 s -> 45 s (ContactCache already reports changes). RouteLayer (ui/common/Nav.kt): interactive back gesture for the first page above the base screen (PredictiveBackHandler; the page follows the finger, cancel springs back, release finishes the slide with the normal curve, no second animation after pop); deeper pages keep the animated pop. The gesture is off while Nav.returnOnEmpty is true (page opened from another suite app): there the plain pop returns to the caller, otherwise the base screen under the page flashes before the hand-back.
+  - Contacts: same RouteLayer interactive back gesture as Phone (off when returnOnEmpty); contacts safety scan 10 s -> 45 s; SettingsRow no longer squeezes its title when the value is long (title keeps up to 210 dp, the value is one line with an ellipsis).
 
 - Navigation hand-back (Phone/Contacts Nav.pop): when the last page was opened by another suite app (returnOnEmpty) the page is no longer removed before finish(); removing it slid the page away and showed this app's own base screen (the contacts list) for a moment before the caller appeared. Now the window's pop animation alone does the hand-back.
 - Phone SIM: SimManager serves the SIM list from memory (refresh in the background after 5 min, immediately on a subscription change via OnSubscriptionsChangedListener; an empty list is re-read after 3 s); warmed from PhoneApp.onCreate. Before, the list was re-read on the main thread every 15 s, so the first call tap after that stalled the UI. Menu blur radius moves in steps of 7 (PhoneShell, ContactsShell, ContactsScreen) so the full-screen blur is not re-rendered every frame while a menu or the SIM picker opens. InCallScreen seeds the caller name from ContactLookup.peek so the ringing screen shows the name on its first frame.
@@ -33,20 +33,10 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - Back gesture and the base screen: Nav.backProgress mirrors the drag; the shell's parallax and dim use min(pushed, 1 - backProgress), so the list under the page follows the finger and does not jump or slide in a second time after the page is gone. After a committed gesture the drag value is reset only once the base slide has finished (or at once if a new page is pushed).
 
 - Full scan round (all three apps, by pattern): no runBlocking / commit() / GlobalScope; lazy lists are keyed; list transforms are remembered; receivers use goAsync; contact/call queries run off the main thread. Fixed what the scan did find: SuiteBridge.warmPeers runs its signature checks on a background thread (it is called from the main-thread resume hook).
-- Phone: release builds strip Log.v/d/i/w (proguard-rules.pro); blocked-number picker rows are keyed.
+- Contacts: release builds strip Log.v/d/i/w (proguard-rules.pro).
 
 ## Notes
-- Outgoing/Incoming filters were removed with the filter menu.
-- Not compiled in the sandbox (no Gradle/network): build in CI and fix any compile errors first.
-
-## Round: iOS 26/27 Recents menu, Liquid Glass, scroll lag
-- Recents header now matches the iOS 26 screenshot: glass Edit pill, centered "Calls" title (Unified), round glass filter button (three shortening lines) with the menu: Classic/Unified layout picker (phone sketches + radio), Calls / Missed / Spam filters with a check mark, Manage Filtering. Files: ui/calls/RecentsMenu.kt, CallsScreen.kt. This supersedes the earlier "All/Missed segmented control" and "filter menu removed" notes.
-- Layout setting AppSettings.recentsLayout (0 Classic, 1 Unified, default Unified). Unified = favourites tiles row (starred contacts) + "Recents" section + round call button per row (row tap opens details); tab bar Calls/Contacts/Keypad + search button. Classic = large "Recents" title + search field, (i) button per row (row tap calls); tab bar Favorites/Recents/Contacts/Keypad (FavoritesScreen.kt), no separate search button. Tabs are TabSpec ids in PhoneShell (0 recents, 1 contacts, 2 keypad, 4 favorites). The earlier rejection was of a docked 5-tab bar; the 4-tab pill is the Classic layout of the screenshot.
-- Spam filter uses CallIntel.spamNumbers (toggle AppSettings.spamDetection). Manage Filtering page: Route.ManageFiltering / ManageFilteringScreen (layout, spam detection, silence unknown callers, blocked numbers).
-- iOS 27 Liquid Glass slider (Settings > Liquid Glass, AppSettings.glassClarity 0 clear .. 1 tinted) scales the tint of every glass surface (Glass.kt clarityFactor).
-- Glass.kt: liquidEdge() specular rim + sheen on glass buttons, bars, menus and the tab lens; interactive press (swell 1.1x, light up, soft bounce) on GlassIconButton / GlassTextButton / GlassCircleButton; GlassMenu and the Recents menu now really animate out (the old exit never ran) and open as a spring from the corner of their button.
-- Scroll lag fixes (Recents): core Hero.heroAnchor uses onPlaced instead of onGloballyPositioned (it fired for every row on every scroll frame; core is shared, copy the same change into the other suite apps); swipe action buttons are composed only while a row is moved; animateItem without fades; CallGroup is @Immutable; isScrollInProgress read in a snapshotFlow instead of composition; phone number formatting pre-warmed off the main thread; IosType no longer allocates a Set per text style.
-- Not done on purpose: Call Context (needs Apple Intelligence + Mail data), Call Screening / Hold Assist (need an audio screening service). Not compiled in the sandbox: build in CI first.
+- Not compiled in the sandbox: build in CI and fix any compile errors first.
 
 ## Motion pass (shared core, identical in all three apps)
 - core Motion: pushF()/pushOffset() are critically damped springs (stiffness 400, thresholds 0.0015 / 1px) so pushes and gesture releases keep the finger velocity; PushMs 380 (XML window anims too); BackVelocity tracks predictive-back / edge-swipe speed; Tier.low(context) flags weak devices (low RAM, memoryClass <= 128, <= 4 cores).
@@ -55,3 +45,8 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - CallBackdrop: gradient brushes cached per size (drawWithCache), blobs drawn as translated circles instead of 3 full-screen rects per frame.
 - Messages: edge swipe uses VelocityTracker (fling closes), no coroutine dispatch per drag event, menus open after 1 frame instead of 2, chat open waits at most 240 ms, per-row coordinates via onPlaced, core Hero.kt synced.
 - Not compiled in the sandbox: build in CI and fix any compile errors first.
+
+## Navigation and swipe pass
+- Phone/Contacts RouteLayer: one Animatable (nav.progress) drives the first page slide, the base parallax and the dim for button back, edge back and push; AnimatedContent only animates depth 1 <-> 2+ page swaps. No skip flag, no timed reset.
+- Swipe actions on call rows (Phone) and conversation rows (Messages) removed on purpose (too sensitive); the same actions stay in the long-press menus and edit mode.
+- Contacts editor uses the detail screen palette (gradient backdrop, translucent cards, glass buttons, DetailAvatar).

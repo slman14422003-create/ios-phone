@@ -96,9 +96,9 @@ fun TextStyle.autoDir(): TextStyle = copy(textDirection = TextDirection.Content)
 
 object IosType {
     private val base = FontFamily.SansSerif
+    private val noSpacing = arrayOf("ar", "fa", "ur", "he", "ps", "ku")
 
     /** Any letter spacing breaks Arabic joining and makes the measured width differ from the drawn one (wrapped / clipped words), so Arabic-script UIs get none. */
-    private val noSpacing = arrayOf("ar", "fa", "ur", "he", "ps", "ku")
     private fun ls(v: Float): androidx.compose.ui.unit.TextUnit =
         if (java.util.Locale.getDefault().language in noSpacing) androidx.compose.ui.unit.TextUnit.Unspecified else v.sp
     val largeTitle get() = TextStyle(fontFamily = base, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = ls(0.37f))

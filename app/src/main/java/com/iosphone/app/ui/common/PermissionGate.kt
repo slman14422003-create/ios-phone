@@ -1,7 +1,6 @@
 package com.iosphone.app.ui.common
 
 import android.Manifest
-import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -46,14 +45,9 @@ import com.iosphone.app.ui.theme.IosType
 val APP_PERMISSIONS = arrayOf(
     Manifest.permission.READ_CONTACTS,
     Manifest.permission.WRITE_CONTACTS,
-    Manifest.permission.READ_CALL_LOG,
-    Manifest.permission.WRITE_CALL_LOG,
     Manifest.permission.CALL_PHONE,
     Manifest.permission.READ_PHONE_STATE,
-    Manifest.permission.ANSWER_PHONE_CALLS,
-    Manifest.permission.POST_NOTIFICATIONS,
     Manifest.permission.READ_PHONE_NUMBERS,
-    Manifest.permission.BLUETOOTH_CONNECT,
 )
 
 @Composable
@@ -72,18 +66,6 @@ fun RequestPermissionsOnce() {
             }
             if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray())
         }
-    }
-}
-
-object DefaultDialer {
-    fun isDefault(context: Context): Boolean {
-        val rm = context.getSystemService(Context.ROLE_SERVICE) as RoleManager
-        return rm.isRoleHeld(RoleManager.ROLE_DIALER)
-    }
-
-    fun requestIntent(context: Context): Intent {
-        val rm = context.getSystemService(Context.ROLE_SERVICE) as RoleManager
-        return rm.createRequestRoleIntent(RoleManager.ROLE_DIALER)
     }
 }
 
