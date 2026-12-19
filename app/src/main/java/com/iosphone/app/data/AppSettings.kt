@@ -188,8 +188,8 @@ object AppSettings {
     var spamDetection by mutableStateOf(true)
         private set
     /** iOS 27 Liquid Glass slider: 0 = clear, 1 = fully tinted. */
-    var glassClarity by androidx.compose.runtime.mutableFloatStateOf(0.45f)
-        private set
+    val glassClarity: Float get() = com.iosuite.core.SuiteGlass.clarity
+    private var appCtx: Context? = null
 
     /** 0 = automatic (slider when locked, buttons when unlocked), 1 = buttons, 2 = both sliders. */
     var incomingStyle by mutableIntStateOf(0)
@@ -216,6 +216,7 @@ object AppSettings {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences("ios_phone_settings", Context.MODE_PRIVATE)
         prefs = p
+        appCtx = context.applicationContext
         appearance = p.getInt("appearance", 0)
         keySounds = p.getBoolean("key_sounds", true)
         keyHaptics = p.getBoolean("key_haptics", true)
@@ -231,7 +232,7 @@ object AppSettings {
         silenceUnknown = p.getBoolean("silence_unknown", false)
         recentsLayout = p.getInt("recents_layout", 1).coerceIn(0, 1)
         spamDetection = p.getBoolean("spam_detection", true)
-        glassClarity = p.getFloat("glass_clarity", 0.45f).coerceIn(0f, 1f)
+        com.iosuite.core.SuiteGlass.init(context, p.getFloat("glass_clarity", 0.45f).coerceIn(0f, 1f))
         incomingStyle = p.getInt("incoming_style", 0).coerceIn(0, 2)
         powerButtonEnabled = p.getBoolean("power_button_enabled", true)
         preventLockToEndCall = p.getBoolean("prevent_lock_end_call", false)
@@ -348,8 +349,7 @@ object AppSettings {
     }
 
     fun changeGlassClarity(value: Float) {
-        glassClarity = value.coerceIn(0f, 1f)
-        edit { putFloat("glass_clarity", glassClarity) }
+        appCtx?.let { com.iosuite.core.SuiteGlass.set(it, value) }
     }
 
     fun changeSilenceUnknown(value: Boolean) {
