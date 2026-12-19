@@ -1,5 +1,7 @@
 package com.iosphone.app.ui.shell
 
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.IntOffset
 import android.view.HapticFeedbackConstants
 import com.iosphone.app.ui.common.Motion
 import com.iosphone.app.ui.common.ScreenBlur
+import com.iosuite.core.Tier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.iosphone.app.ui.common.EdgeScrims
@@ -170,7 +173,8 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
         val menuOpen = ScreenBlur.count > 0
         val menuBlur = animateFloatAsState(if (menuOpen) Motion.MenuBlur else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuBlur")
         val menuDim = animateFloatAsState(if (menuOpen) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuDim")
-        val pushed = animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, tween(Motion.PushMs, easing = Motion.PushEase), label = "pushed")
+        val pushed = animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, Motion.pushF(), label = "pushed")
+        val lowTier = Tier.low(LocalContext.current)
         val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
         Box(Modifier.fillMaxSize().background(colors.background)) {
             Box(
@@ -178,7 +182,7 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
                     .fillMaxSize()
                     .graphicsLayer {
                         // Steps of 7: the full-screen blur is re-rendered only when a step changes, not every frame.
-                        val r = Math.round(menuBlur.value / 7f) * 7f
+                        val r = if (lowTier) 0f else Math.round(menuBlur.value / 10f) * 10f
                         renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                     },
             ) {
@@ -190,7 +194,8 @@ fun PhoneContent(vm: ShellViewModel, dialNumber: String?) {
                     AnimatedContent(
                         targetState = if (vm.searching) 3 else vm.tab,
                         transitionSpec = {
-                            fadeIn(tween(160)) togetherWith fadeOut(tween(100))
+                            if (lowTier) EnterTransition.None togetherWith ExitTransition.None
+                            else fadeIn(tween(120)) togetherWith fadeOut(tween(80))
                         },
                         label = "tabs",
                     ) { page ->
@@ -217,8 +222,8 @@ fun PhoneChrome(vm: ShellViewModel) {
     val context = LocalContext.current
     AnimatedVisibility(
         visible = vm.nav.stack.isEmpty(),
-        enter = fadeIn(tween(220)) + slideInVertically(tween(300, easing = IosEase)) { it / 2 },
-        exit = fadeOut(tween(140)) + slideOutVertically(tween(240, easing = IosEase)) { it / 2 },
+        enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 1f, stiffness = Motion.PushStiffness, visibilityThreshold = IntOffset(1, 1))) { it / 2 },
+        exit = fadeOut(tween(120)) + slideOutVertically(spring(dampingRatio = 1f, stiffness = Motion.PushStiffness, visibilityThreshold = IntOffset(1, 1))) { it / 2 },
     ) {
         BottomBar(
             tabs = if (AppSettings.recentsLayout == 1) unifiedTabs else classicTabs,

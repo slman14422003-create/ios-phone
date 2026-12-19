@@ -1,5 +1,7 @@
 package com.iosphone.app.ui.incall
 
+import androidx.compose.animation.core.snap
+import com.iosuite.core.Tier
 import android.telecom.Call
 import android.telecom.CallAudioState
 import androidx.activity.compose.BackHandler
@@ -122,7 +124,7 @@ fun InCallScreen(onFinish: () -> Unit, onAddCall: () -> Unit, onMessage: (String
             // Same look for ringing and active: keep one backdrop alive, so answering never builds a second BlurView.
             CallBackdrop(AppSettings.active.look, AppSettings.active.file(context), photo, Modifier.fillMaxSize())
         } else {
-            Crossfade(targetState = ringingNow, animationSpec = tween(350), label = "callBackdrop") { r ->
+            Crossfade(targetState = ringingNow, animationSpec = if (Tier.low(context)) snap() else tween(350), label = "callBackdrop") { r ->
                 val c = if (r) AppSettings.incoming else AppSettings.active
                 CallBackdrop(c.look, c.file(context), photo, Modifier.fillMaxSize())
             }

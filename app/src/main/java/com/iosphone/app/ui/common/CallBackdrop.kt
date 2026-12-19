@@ -1,5 +1,9 @@
 package com.iosphone.app.ui.common
 
+import com.iosuite.core.Tier
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.Spacer
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -110,7 +114,8 @@ private val noiseTile: androidx.compose.ui.graphics.ImageBitmap by lazy {
 @Composable
 private fun GradientLayer(look: CallLook, modifier: Modifier = Modifier) {
     val colors = remember(look.bg, look.c1, look.c2, look.c3, look.systemColors) { backdropColors(look) }
-    val phase: State<Float>? = if (look.animated) {
+    val lowTier = Tier.low(LocalContext.current)
+    val phase: State<Float>? = if (look.animated && !lowTier) {
         rememberInfiniteTransition(label = "backdrop").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
@@ -120,34 +125,41 @@ private fun GradientLayer(look: CallLook, modifier: Modifier = Modifier) {
     } else {
         null
     }
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val theta = look.angle * PI.toFloat() / 180f
-        val dx = sin(theta)
-        val dy = -cos(theta)
-        val length = abs(w * dx) + abs(h * dy)
-        val start = Offset(w / 2f - dx * length / 2f, h / 2f - dy * length / 2f)
-        val end = Offset(w / 2f + dx * length / 2f, h / 2f + dy * length / 2f)
-        drawRect(Brush.linearGradient(colors.stops, start, end))
-        val t = phase?.value ?: 0f
-        val spread = 0.8f + look.blur * 0.5f
-        for (i in colors.blobs.indices) {
-            val spot = blobSpots[i % blobSpots.size]
-            val turn = 2f * PI.toFloat() * (t + i / 3f)
-            val cx = (spot[0] + if (phase != null) 0.1f * sin(turn) else 0f) * w
-            val cy = (spot[1] + if (phase != null) 0.08f * cos(turn) else 0f) * h
-            val radius = spot[2] * w * spread
-            val c = colors.blobs[i]
-            drawRect(
+    Spacer(
+        modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val theta = look.angle * PI.toFloat() / 180f
+            val dx = sin(theta)
+            val dy = -cos(theta)
+            val length = abs(w * dx) + abs(h * dy)
+            val start = Offset(w / 2f - dx * length / 2f, h / 2f - dy * length / 2f)
+            val end = Offset(w / 2f + dx * length / 2f, h / 2f + dy * length / 2f)
+            val base = Brush.linearGradient(colors.stops, start, end)
+            val spread = 0.8f + look.blur * 0.5f
+            val count = colors.blobs.size
+            val radii = FloatArray(count) { blobSpots[it % blobSpots.size][2] * w * spread }
+            val blobs = Array(count) {
+                val c = colors.blobs[it]
                 Brush.radialGradient(
                     listOf(c.copy(alpha = 0.69f * look.glow), c.copy(alpha = 0f)),
-                    Offset(cx, cy),
-                    radius,
-                ),
-            )
-        }
-    }
+                    Offset.Zero,
+                    radii[it],
+                )
+            }
+            onDrawBehind {
+                drawRect(base)
+                val t = phase?.value ?: 0f
+                for (i in 0 until count) {
+                    val spot = blobSpots[i % blobSpots.size]
+                    val turn = 2f * PI.toFloat() * (t + i / 3f)
+                    val cx = (spot[0] + if (phase != null) 0.1f * sin(turn) else 0f) * w
+                    val cy = (spot[1] + if (phase != null) 0.08f * cos(turn) else 0f) * h
+                    translate(cx, cy) { drawCircle(blobs[i], radius = radii[i], center = Offset.Zero) }
+                }
+            }
+        },
+    )
 }
 
 @Composable
