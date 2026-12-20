@@ -290,7 +290,7 @@ fun SpeedDialScreen() {
                 Modifier
                     .fillMaxWidth()
                     .height(480.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius))
                     .background(colors.card)
                     .padding(16.dp),
             ) {
@@ -559,7 +559,7 @@ fun SupplementaryScreen() {
     if (busy || result != null) {
         Dialog(onDismissRequest = { if (!busy) result = null }) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.card).padding(20.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val r = result

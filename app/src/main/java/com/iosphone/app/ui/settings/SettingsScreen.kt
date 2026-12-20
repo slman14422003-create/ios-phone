@@ -305,7 +305,7 @@ internal fun SectionHeader(text: String) {
 internal fun Card(content: @Composable ColumnScope.() -> Unit) {
     val colors = Ios.colors
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.card).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card).padding(16.dp),
         content = content,
     )
 }
@@ -524,7 +524,7 @@ internal fun NavRow(title: String, subtitle: String? = null, onClick: () -> Unit
 private fun PreviewTile(title: String, cfg: com.iosphone.app.data.CallBgSettings, incoming: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = Ios.colors
     Column(
-        modifier.pressable(pressedScale = 0.97f, onClick = onClick).clip(RoundedCornerShape(20.dp)).background(colors.card).padding(12.dp),
+        modifier.pressable(pressedScale = 0.97f, onClick = onClick).clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card).padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         CallPreview(cfg, incoming, Modifier.fillMaxWidth(0.62f))

@@ -44,6 +44,8 @@ import com.iosphone.app.ui.theme.IosType
 import com.iosphone.app.util.Formats
 import com.iosphone.app.util.PhoneFormat
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,15 +62,19 @@ fun CallDetailScreen(number: String) {
     val call = rememberCaller()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    val likelySpam = remember(data.calls, data.contacts, number) {
-        data.contactFor(number) == null &&
-            PhoneFormat.key(number) in CallIntel.spamNumbers(data.calls) { data.contactFor(it) != null }
+    // The spam heuristic walks the whole call log: computed on a background thread so the push animation of this page
+    // never waits for it (it used to run on the main thread during the first composition).
+    val likelySpam by produceState(false, data.calls, data.contacts, number) {
+        value = withContext(Dispatchers.Default) {
+            data.contactFor(number) == null &&
+                PhoneFormat.key(number) in CallIntel.spamNumbers(data.calls) { data.contactFor(it) != null }
+        }
     }
     val history = remember(data.calls, number) {
         data.calls.filter { PhoneFormat.key(it.number) == PhoneFormat.key(number) }
     }
     val screenBg = if (colors.dark) colors.background else colors.grouped
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)
     val missedLabel = stringResource(R.string.missed)
     val outgoingLabel = stringResource(R.string.outgoing)
     val incomingLabel = stringResource(R.string.incoming)
@@ -81,7 +87,8 @@ fun CallDetailScreen(number: String) {
         }
         Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val known = data.contactFor(number)
-            Avatar(known?.name ?: "", known?.thumbUri, 140.dp, Modifier.com_heroTarget(false))
+            // The display photo (not the 96 px thumbnail) at 140 dp; the thumbnail already in memory is its blurred placeholder.
+            Avatar(known?.name ?: "", known?.photoUri ?: known?.thumbUri, 140.dp, Modifier.com_heroTarget(false))
             Spacer(Modifier.height(14.dp))
             BasicText(
                 PhoneFormat.format(number).ifEmpty { stringResource(R.string.unknown) },

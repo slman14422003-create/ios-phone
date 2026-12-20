@@ -137,6 +137,11 @@ import androidx.compose.foundation.layout.offset
 import com.iosphone.app.data.AppSettings
 import com.iosphone.app.ui.common.LocalOpenSearch
 import com.iosphone.app.ui.common.GlassCircleButton
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.text.TextStyle
+import com.iosuite.core.IosScroll
 
 @Immutable
 private class CallGroup(val first: CallEntry, val ids: List<Long>) {
@@ -250,10 +255,15 @@ private fun CallsContent() {
         else -> recentsTitle
     }
 
+    // Built once for the whole list: a VectorPainter per row (two per row) was a visible cost while a fling brought in new rows.
+    val rowIcons = rememberRowIcons()
+
     LazyColumn(
         Modifier.fillMaxSize().background(colors.background),
         state = listState,
         contentPadding = PaddingValues(bottom = 110.dp),
+        // UIScrollView's deceleration (0.998 per ms): the glide and the catch of a new touch feel like iOS.
+        flingBehavior = IosScroll.fling(),
     ) {
         item(key = "bar") {
             Box(
@@ -383,8 +393,9 @@ private fun CallsContent() {
                 spamOn && contact == null && g.first.name == null && PhoneFormat.key(g.first.number) in spamKeys -> spamLabel
                 else -> null
             }
-            // Only the placement is animated (a deleted row closing up); a fade on every row made scrolling heavier.
-            Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement)) {
+            // Only the placement is animated, and only while editing (a deleted row closing up). animateItem adds a layout
+            // animation node to every row, which is pure overhead while the list is just being scrolled.
+            Box(if (editing) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement) else Modifier) {
                 CallRow(
                     g = g,
                     contact = contact,
@@ -393,6 +404,7 @@ private fun CallsContent() {
                     hint = hint,
                     hintIsSpam = hint == spamLabel,
                     unknownLabel = unknownLabel,
+                    icons = rowIcons,
                     onClick = if (unified) null else startCall,
                     onCall = startCall,
                     onLongClick = {
@@ -410,23 +422,28 @@ private fun CallsContent() {
                         }
                     },
                 )
-                SimMenu(
-                    expanded = simChoice != null,
-                    onDismiss = { simChoice = null },
-                    sims = simChoice.orEmpty(),
-                    number = g.first.number,
-                    title = contact?.name ?: g.first.name,
-                )
-                QuickMenu(
-                    expanded = menu,
-                    onDismiss = { menu = false },
-                    contact = contact,
-                    number = g.first.number,
-                    extra = listOf(
-                        MenuItem(callActionLabel, icon = Icons.Filled.Call) { call(g.first.number) },
-                        MenuItem(messageActionLabel, icon = IosIcons.Message) { Messaging.open(context, g.first.number) },
-                    ),
-                )
+                // Not even called while closed: with hundreds of rows the two idle menu calls were measurable.
+                if (simChoice != null) {
+                    SimMenu(
+                        expanded = true,
+                        onDismiss = { simChoice = null },
+                        sims = simChoice.orEmpty(),
+                        number = g.first.number,
+                        title = contact?.name ?: g.first.name,
+                    )
+                }
+                if (menu) {
+                    QuickMenu(
+                        expanded = true,
+                        onDismiss = { menu = false },
+                        contact = contact,
+                        number = g.first.number,
+                        extra = listOf(
+                            MenuItem(callActionLabel, icon = Icons.Filled.Call) { call(g.first.number) },
+                            MenuItem(messageActionLabel, icon = IosIcons.Message) { Messaging.open(context, g.first.number) },
+                        ),
+                    )
+                }
             }
         }
     }
@@ -465,6 +482,30 @@ private fun FavoriteTile(c: Contact, onClick: () -> Unit) {
     }
 }
 
+/** The vector painters every row needs, created once per list instead of once per row. */
+@Immutable
+private class RowIcons(
+    val missed: Painter,
+    val outgoing: Painter,
+    val incoming: Painter,
+    val phone: Painter,
+    val info: Painter,
+    val remove: Painter,
+)
+
+@Composable
+private fun rememberRowIcons(): RowIcons {
+    val missed = rememberVectorPainter(Icons.AutoMirrored.Filled.CallMissed)
+    val outgoing = rememberVectorPainter(Icons.AutoMirrored.Filled.CallMade)
+    val incoming = rememberVectorPainter(Icons.AutoMirrored.Filled.CallReceived)
+    val phone = rememberVectorPainter(IosIcons.Phone)
+    val info = rememberVectorPainter(Icons.Outlined.Info)
+    val remove = rememberVectorPainter(Icons.Filled.Remove)
+    return remember(missed, outgoing, incoming, phone, info, remove) {
+        RowIcons(missed, outgoing, incoming, phone, info, remove)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CallRow(
@@ -475,6 +516,7 @@ private fun CallRow(
     hint: String?,
     hintIsSpam: Boolean,
     unknownLabel: String,
+    icons: RowIcons,
     onClick: (() -> Unit)?,
     onCall: () -> Unit,
     onLongClick: () -> Unit,
@@ -487,10 +529,24 @@ private fun CallRow(
     val heroName = com.iosuite.core.rememberHeroAnchor()
     val isNumberTitle = contact?.name == null && e.name == null
     val displayName = contact?.name ?: e.name ?: ""
-    val title = (contact?.name ?: e.name ?: PhoneFormat.format(e.number).ifEmpty { unknownLabel }) +
-        if (g.count > 1) " (" + g.count + ")" else ""
-    val label = labelText(contact?.phones?.firstOrNull { PhoneFormat.key(it.number) == PhoneFormat.key(e.number) }?.label ?: "mobile")
-    val openInfo = { onInfo(com.iosuite.core.heroOf(displayName, contact?.thumbUri, heroAvatar, heroName)) }
+    val contactName = contact?.name
+    val title = remember(contactName, e.name, e.number, g.count, unknownLabel) {
+        (contactName ?: e.name ?: PhoneFormat.format(e.number).ifEmpty { unknownLabel }) +
+            if (g.count > 1) " (" + g.count + ")" else ""
+    }
+    // Not remembered on purpose: a data-class key would compare every field of the contact on each recomposition.
+    val label = labelText(
+        contact?.phones?.firstOrNull { PhoneFormat.key(it.number) == PhoneFormat.key(e.number) }?.label ?: "mobile"
+    )
+    val titleStyle = remember(colors, e.isMissed, isNumberTitle) {
+        IosType.body.copy(color = if (e.isMissed) colors.red else colors.label, fontWeight = FontWeight.Medium)
+            .let { if (isNumberTitle) it.ltr() else it.autoDir() }
+    }
+    val subStyle = remember(colors) { IosType.callout.copy(color = colors.secondaryLabel) }
+    val spamStyle = remember(colors) { IosType.callout.copy(color = colors.red) }
+    // The photo that travels with the hop is the display photo when the contact has one (the Contacts app shows it at 184 dp).
+    val heroPhoto = contact?.photoUri ?: contact?.thumbUri
+    val openInfo = { onInfo(com.iosuite.core.heroOf(displayName, heroPhoto, heroAvatar, heroName)) }
     val rowClick = onClick ?: openInfo
     Column(Modifier.fillMaxWidth().combinedClickable(enabled = !editing, onClick = rowClick, onLongClick = onLongClick)) {
         Row(
@@ -502,7 +558,7 @@ private fun CallRow(
                     Modifier.size(24.dp).clip(CircleShape).background(colors.red).clickable(onClick = onDelete),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(Icons.Filled.Remove, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Color.White))
+                    Image(icons.remove, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Color.White))
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -511,17 +567,16 @@ private fun CallRow(
             Column(Modifier.weight(1f)) {
                 BasicText(
                     title,
-                    style = IosType.body.copy(color = if (e.isMissed) colors.red else colors.label, fontWeight = FontWeight.Medium)
-                        .let { if (isNumberTitle) it.ltr() else it.autoDir() },
+                    style = titleStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.com_heroAnchor(heroName),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val dirIcon = when {
-                        e.isMissed -> Icons.AutoMirrored.Filled.CallMissed
-                        e.isOutgoing -> Icons.AutoMirrored.Filled.CallMade
-                        else -> Icons.AutoMirrored.Filled.CallReceived
+                        e.isMissed -> icons.missed
+                        e.isOutgoing -> icons.outgoing
+                        else -> icons.incoming
                     }
                     Image(
                         dirIcon,
@@ -530,17 +585,17 @@ private fun CallRow(
                         colorFilter = ColorFilter.tint(if (e.isMissed) colors.red else colors.secondaryLabel),
                     )
                     Spacer(Modifier.width(4.dp))
-                    BasicText(label, style = IosType.callout.copy(color = colors.secondaryLabel), maxLines = 1)
+                    BasicText(label, style = subStyle, maxLines = 1)
                     if (hint != null) {
                         BasicText(
                             "  " + hint,
-                            style = IosType.callout.copy(color = if (hintIsSpam) colors.red else colors.secondaryLabel),
+                            style = if (hintIsSpam) spamStyle else subStyle,
                             maxLines = 1,
                         )
                     }
                 }
             }
-            BasicText(Formats.callDate(e.date), style = IosType.callout.copy(color = colors.secondaryLabel), maxLines = 1)
+            BasicText(Formats.callDate(e.date), style = subStyle, maxLines = 1)
             if (!editing) {
                 Spacer(Modifier.width(10.dp))
                 if (unified) {
@@ -553,7 +608,7 @@ private fun CallRow(
                             .clickable(onClick = onCall),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Image(IosIcons.Phone, null, Modifier.size(19.dp), colorFilter = ColorFilter.tint(colors.tint))
+                        Image(icons.phone, null, Modifier.size(19.dp), colorFilter = ColorFilter.tint(colors.tint))
                     }
                 } else {
                     Box(
@@ -564,7 +619,7 @@ private fun CallRow(
                             .clickable(onClick = { openInfo() }),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Image(Icons.Outlined.Info, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colors.tint))
+                        Image(icons.info, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colors.tint))
                     }
                 }
             }

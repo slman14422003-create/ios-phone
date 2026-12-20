@@ -192,7 +192,7 @@ fun KeypadScreen(initialNumber: String?) {
     codeText?.let { text ->
         Dialog(onDismissRequest = { codeText = null }) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.card).padding(20.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BasicText(text, style = IosType.body.copy(color = colors.label).ltr())
