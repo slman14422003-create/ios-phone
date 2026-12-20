@@ -120,8 +120,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iosphone.app.data.AppData
 import com.iosphone.app.telecom.SimInfo
-import com.iosphone.app.ui.common.SimMenu
-import com.iosphone.app.ui.common.simChoices
 import com.iosphone.app.telecom.MissedCalls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -233,7 +231,9 @@ private fun CallsContent() {
             },
         )
     }
-    val favorites = remember(data.contacts) { data.contacts.filter { it.starred && it.phones.isNotEmpty() } }
+    val favorites = remember(data.contacts) { data.contacts.filter { isFavorite(it) } }
+    val favoriteRun = rememberFavoriteRunner()
+    val favoritePrefs = com.iosuite.core.ContactPrefs.version
     val view = LocalView.current
     val notReturnedLabel = stringResource(R.string.not_returned)
     val spamLabel = stringResource(R.string.possible_spam)
@@ -303,7 +303,7 @@ private fun CallsContent() {
                         modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
                     ) {
                         items(favorites, key = { it.id }, contentType = { "fav" }) { c ->
-                            FavoriteTile(c) { call(c.phones.first().number) }
+                            FavoriteTile(c, favoritePrefs) { favoriteRun(c) }
                         }
                     }
                 }
@@ -383,11 +383,7 @@ private fun CallsContent() {
         items(groups, key = { it.first.id }, contentType = { "call" }) { g ->
             val contact = data.contactFor(g.first.number)
             var menu by remember { mutableStateOf(false) }
-            var simChoice by remember { mutableStateOf<List<SimInfo>?>(null) }
-            val startCall: () -> Unit = {
-                val choices = simChoices(context)
-                if (choices != null) simChoice = choices else call(g.first.number)
-            }
+            val startCall: () -> Unit = { call(g.first.number) }
             val hint = when {
                 g.first.id in unreturned -> notReturnedLabel
                 spamOn && contact == null && g.first.name == null && PhoneFormat.key(g.first.number) in spamKeys -> spamLabel
@@ -422,16 +418,6 @@ private fun CallsContent() {
                         }
                     },
                 )
-                // Not even called while closed: with hundreds of rows the two idle menu calls were measurable.
-                if (simChoice != null) {
-                    SimMenu(
-                        expanded = true,
-                        onDismiss = { simChoice = null },
-                        sims = simChoice.orEmpty(),
-                        number = g.first.number,
-                        title = contact?.name ?: g.first.name,
-                    )
-                }
                 if (menu) {
                     QuickMenu(
                         expanded = true,
@@ -451,8 +437,10 @@ private fun CallsContent() {
 
 /** Big rounded Favorites tile of the Unified layout: photo full bleed, or a soft tile with the avatar in the middle. */
 @Composable
-private fun FavoriteTile(c: Contact, onClick: () -> Unit) {
+private fun FavoriteTile(c: Contact, prefsVersion: Int, onClick: () -> Unit) {
     val colors = Ios.colors
+    val context = LocalContext.current
+    val action = remember(c, prefsVersion) { favoriteTarget(context, c).action }
     Column(Modifier.width(88.dp).pressable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         val shape = RoundedCornerShape(22.dp)
         if (c.thumbUri != null) {
@@ -470,7 +458,7 @@ private fun FavoriteTile(c: Contact, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(IosIcons.Phone, null, Modifier.size(11.dp), colorFilter = ColorFilter.tint(colors.secondaryLabel))
+            Image(favoriteIcon(action), null, Modifier.size(11.dp), colorFilter = ColorFilter.tint(colors.secondaryLabel))
             Spacer(Modifier.width(4.dp))
             BasicText(
                 c.name.trim().split(' ').firstOrNull().orEmpty(),

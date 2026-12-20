@@ -34,7 +34,9 @@ import com.iosphone.app.ui.common.Hairline
 import com.iosphone.app.ui.common.IosIcons
 import com.iosphone.app.ui.common.labelText
 import com.iosphone.app.ui.common.pressable
-import com.iosphone.app.ui.common.rememberCaller
+import androidx.compose.ui.platform.LocalContext
+import com.iosphone.app.util.PhoneFormat
+import com.iosuite.core.ContactPrefs
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
 import com.iosphone.app.ui.theme.autoDir
@@ -44,8 +46,10 @@ import com.iosphone.app.ui.theme.autoDir
 fun FavoritesScreen() {
     val colors = Ios.colors
     val data = LocalAppData.current
-    val call = rememberCaller()
-    val favorites = remember(data.contacts) { data.contacts.filter { it.starred && it.phones.isNotEmpty() } }
+    val context = LocalContext.current
+    val run = rememberFavoriteRunner()
+    val favorites = remember(data.contacts) { data.contacts.filter { isFavorite(it) } }
+    val prefs = ContactPrefs.version
     LazyColumn(
         Modifier.fillMaxSize().background(colors.background),
         contentPadding = PaddingValues(bottom = 110.dp),
@@ -67,8 +71,13 @@ fun FavoritesScreen() {
             }
         }
         items(favorites, key = { it.id }, contentType = { "favorite" }) { c ->
-            val phone = c.phones.first()
-            Column(Modifier.fillMaxWidth().pressable(pressedScale = 0.99f) { call(phone.number) }) {
+            val target = remember(c, prefs) { favoriteTarget(context, c) }
+            val subtitle = if (target.action == ContactPrefs.MAIL) {
+                c.emails.firstOrNull { it.address == target.value }?.let { labelText(it.label) }.orEmpty()
+            } else {
+                c.phones.firstOrNull { PhoneFormat.key(it.number) == PhoneFormat.key(target.value) }?.let { labelText(it.label) }.orEmpty()
+            }
+            Column(Modifier.fillMaxWidth().pressable(pressedScale = 0.99f) { run(c) }) {
                 Row(
                     Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -82,10 +91,10 @@ fun FavoritesScreen() {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        BasicText(labelText(phone.label), style = IosType.callout.copy(color = colors.secondaryLabel), maxLines = 1)
+                        BasicText(subtitle, style = IosType.callout.copy(color = colors.secondaryLabel), maxLines = 1)
                     }
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                        Image(IosIcons.Phone, null, Modifier.size(19.dp), colorFilter = ColorFilter.tint(colors.tint))
+                        Image(favoriteIcon(target.action), null, Modifier.size(19.dp), colorFilter = ColorFilter.tint(colors.tint))
                     }
                 }
                 Hairline(76.dp)

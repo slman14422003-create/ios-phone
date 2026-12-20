@@ -91,6 +91,14 @@
         </activity>
 
         <activity
+            android:name=".QuickCallActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.IosPhone.Quick" />
+
+        <activity
             android:name=".InCallActivity"
             android:exported="false"
             android:excludeFromRecents="true"

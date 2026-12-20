@@ -18,7 +18,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.iosphone.app.data.AppData
 import com.iosphone.app.data.AppSettings
+import com.iosuite.core.ContactPrefs
 import com.iosphone.app.telecom.SimManager
 
 const val VOICEMAIL = "voicemail"
@@ -35,7 +37,7 @@ private fun roamingNumber(context: Context, number: String, handle: PhoneAccount
     }.getOrDefault(number)
 }
 
-fun placeCall(context: Context, number: String, handle: PhoneAccountHandle? = null) {
+fun placeCall(context: Context, number: String, handle: PhoneAccountHandle? = null, video: Boolean = false) {
     val tm = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
     val uri = if (number == VOICEMAIL) {
         Uri.fromParts("voicemail", "", null)
@@ -44,33 +46,45 @@ fun placeCall(context: Context, number: String, handle: PhoneAccountHandle? = nu
     }
     val extras = Bundle()
     if (handle != null) extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+    if (video && number != VOICEMAIL) {
+        extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, android.telecom.VideoProfile.STATE_BIDIRECTIONAL)
+    }
     runCatching { tm.placeCall(uri, extras) }
 }
 
-fun dispatchCall(context: Context, number: String, preferred: PhoneAccountHandle?) {
+fun resolveSim(context: Context, number: String, preferred: PhoneAccountHandle?): PhoneAccountHandle? {
+    if (preferred != null) return preferred
     val sims = SimManager.list(context)
-    if (sims.size < 2) {
-        placeCall(context, number, preferred)
-        return
+    if (sims.size < 2) return null
+    AppData.shared.contactFor(number)?.let { c ->
+        ContactPrefs.simOf(context, c.id)?.let { id -> SimManager.find(sims, id)?.let { return it.handle } }
     }
-    val chosen = preferred ?: SimManager.find(sims, AppSettings.defaultSim)?.handle
-    if (chosen != null) placeCall(context, number, chosen) else SimPicker.show(sims, number)
+    SimManager.find(sims, AppSettings.defaultSim)?.let { return it.handle }
+    val system = runCatching {
+        (context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).getDefaultOutgoingPhoneAccount("tel")
+    }.getOrNull()
+    if (system != null && sims.any { it.handle == system }) return system
+    return sims.first().handle
+}
+
+fun dispatchCall(context: Context, number: String, preferred: PhoneAccountHandle?, video: Boolean = false) {
+    placeCall(context, number, resolveSim(context, number, preferred), video)
 }
 
 @Composable
-fun rememberCaller(simOverride: () -> PhoneAccountHandle? = { null }): (String) -> Unit {
+fun rememberCaller(video: Boolean = false, simOverride: () -> PhoneAccountHandle? = { null }): (String) -> Unit {
     val context = LocalContext.current
     val override by rememberUpdatedState(simOverride)
     var pending by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val number = pending
         pending = null
-        if (granted && number != null) dispatchCall(context, number, override())
+        if (granted && number != null) dispatchCall(context, number, override(), video)
     }
     return remember(context, launcher) {
         { number: String ->
             if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-                dispatchCall(context, number, override())
+                dispatchCall(context, number, override(), video)
             } else {
                 pending = number
                 launcher.launch(Manifest.permission.CALL_PHONE)

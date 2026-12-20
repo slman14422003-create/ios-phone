@@ -24,7 +24,6 @@ import com.iosphone.app.telecom.Transitions
 import com.iosphone.app.util.LocaleHelper
 import com.iosphone.app.ui.common.LocalBlurTarget
 import com.iosphone.app.ui.common.Route
-import com.iosphone.app.ui.common.SimPickerHost
 import com.iosphone.app.ui.shell.PhoneChrome
 import com.iosphone.app.ui.shell.PhoneContent
 import com.iosphone.app.ui.shell.ShellViewModel
@@ -91,7 +90,6 @@ class MainActivity : ComponentActivity() {
         val overlay = ComposeView(this).apply {
             setContent {
                 IosTheme(syncSystemBars = true) {
-                    CompositionLocalProvider(LocalBlurTarget provides target) { SimPickerHost() }
                     HeroLayer()
                 }
             }
