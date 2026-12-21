@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.keypad
 
+import com.iosphone.app.ui.common.Motion
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
@@ -210,8 +211,8 @@ fun KeypadScreen(initialNumber: String?) {
         val gap = 20.dp
         val keySize = minOf(84.dp, maxOf(64.dp, (maxWidth - 88.dp - gap * 2) / 3))
         val rowGap = if (maxHeight < 640.dp) 10.dp else 14.dp
-        val enter = fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.7f)
-        val exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f)
+        val enter = fadeIn(tween(160)) + scaleIn(Motion.pop(), initialScale = 0.7f)
+        val exit = fadeOut(tween(120)) + scaleOut(Motion.smooth(0.24f), targetScale = 0.7f)
 
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
@@ -492,8 +493,8 @@ private fun DeleteSlot(visible: Boolean, size: Dp, onDelete: (Int) -> Unit, scop
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.7f),
-            exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f),
+            enter = fadeIn(tween(160)) + scaleIn(Motion.pop(), initialScale = 0.7f),
+            exit = fadeOut(tween(120)) + scaleOut(Motion.smooth(0.24f), targetScale = 0.7f),
         ) {
             DeleteButton(size = size, onDelete = onDelete, scope = scope)
         }

@@ -259,7 +259,7 @@ private fun BottomBar(
 ) {
     AnimatedContent(
         targetState = searching,
-        transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.96f)) togetherWith fadeOut(tween(140)) },
+        transitionSpec = { (fadeIn(tween(220)) + scaleIn(Motion.smooth(0.36f), initialScale = 0.96f)) togetherWith fadeOut(tween(140)) },
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding(),
         label = "bar",
     ) { isSearching ->

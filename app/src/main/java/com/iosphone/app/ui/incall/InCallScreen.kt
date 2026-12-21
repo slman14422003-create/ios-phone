@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.incall
 
+import com.iosphone.app.ui.common.Motion
 import androidx.compose.animation.core.snap
 import com.iosuite.core.Tier
 import android.telecom.Call
@@ -257,8 +258,8 @@ private fun CallSheet(visible: Boolean, title: String, items: List<Pair<String, 
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(tween(280)) { it } + fadeIn(tween(200)),
-            exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160)),
+            enter = slideInVertically(Motion.smooth(0.4f)) { it } + fadeIn(tween(200)),
+            exit = slideOutVertically(Motion.smooth(0.32f)) { it } + fadeOut(tween(160)),
         ) {
             Column(
                 Modifier

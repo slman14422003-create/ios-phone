@@ -54,7 +54,7 @@ fun rememberFavoriteRunner(): (Contact) -> Unit {
                     ContactPrefs.MESSAGE -> Messaging.open(context, t.value)
                     ContactPrefs.VIDEO -> video(t.value)
                     ContactPrefs.MAIL -> runCatching {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + t.value)))
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", t.value, null)))
                     }
                     else -> call(t.value)
                 }

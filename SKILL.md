@@ -82,3 +82,10 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - Call path (Contacts and Phone): no SIM sheet any more. Order: chip SIM, contact SIM, default SIM setting, system default account, first SIM. SimPicker removed from both apps.
 - Phone: favorites (tiles and Classic tab) run the saved action and show its icon; QuickCallActivity places a call for a trusted suite sender.
 - Not compiled in the sandbox: build in CI and fix any compile error first.
+
+## Round 2: names, glass avatar, springs
+- Text letter-spacing is never negative (Arabic names were clipped); no-photo avatars are translucent glass from the first frame, also in the Hero flight.
+- core Motion.push() and the Hero flight are springs (Motion.pushF); banner, in-call, keypad and shell transitions use Motion.smooth/snappy/pop instead of tween. Fades and colours stay tweens.
+- Number dropdown keeps a 14dp edge margin (ClampedBelowProvider edgePx) and shows number plus label.
+- mailto uses Uri.fromParts.
+- Not compiled in the sandbox: build in CI and fix any compile error first.

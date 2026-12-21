@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.incall
 
+import com.iosphone.app.ui.common.Motion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -59,8 +60,8 @@ fun IncomingBanner(
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.TopCenter),
-            enter = slideInVertically(tween(340)) { -it * 2 } + fadeIn(tween(220)),
-            exit = slideOutVertically(tween(260)) { -it * 2 } + fadeOut(tween(160)),
+            enter = slideInVertically(Motion.snappy(0.42f)) { -it * 2 } + fadeIn(tween(220)),
+            exit = slideOutVertically(Motion.smooth(0.34f)) { -it * 2 } + fadeOut(tween(160)),
         ) {
             val shape = RoundedCornerShape(28.dp)
             val stops = backdropColors(look).stops
