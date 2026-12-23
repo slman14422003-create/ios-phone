@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.iosphone.app.ui.theme.IosType
+import com.iosuite.core.elasticPress
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -50,11 +51,6 @@ fun PadKey(
     Box(
         modifier = modifier
             .size(size)
-            .drawBehind {
-                drawCircle(fill)
-                val a = level.floatValue
-                if (a > 0f) drawCircle(pressedFill, alpha = a)
-            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -79,6 +75,12 @@ fun PadKey(
                         animate(level.floatValue, 0f, animationSpec = tween(380)) { v, _ -> level.floatValue = v }
                     }
                 }
+            }
+            .elasticPress(swell = 0.06f, stretch = 0.09f, reach = 5.dp)
+            .drawBehind {
+                drawCircle(fill)
+                val a = level.floatValue
+                if (a > 0f) drawCircle(pressedFill, alpha = a)
             },
         contentAlignment = Alignment.Center,
     ) {
