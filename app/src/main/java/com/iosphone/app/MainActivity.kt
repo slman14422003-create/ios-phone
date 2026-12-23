@@ -28,7 +28,7 @@ import com.iosphone.app.ui.shell.PhoneChrome
 import com.iosphone.app.ui.shell.PhoneContent
 import com.iosphone.app.ui.shell.ShellViewModel
 import com.iosphone.app.ui.theme.IosTheme
-import eightbitlab.com.blurview.BlurTarget
+import com.iosuite.core.glass.GlassSource
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -64,8 +64,9 @@ class MainActivity : ComponentActivity() {
             if (intent?.action == ACTION_CALL_INFO) com.iosuite.core.HeroHost.accept(intent)
         }
 
+        com.iosuite.core.glass.Glass.init(this)
         val root = FrameLayout(this)
-        val target = BlurTarget(this)
+        val target = GlassSource(this)
         val content = ComposeView(this).apply {
             setContent {
                 IosTheme(syncSystemBars = true) {

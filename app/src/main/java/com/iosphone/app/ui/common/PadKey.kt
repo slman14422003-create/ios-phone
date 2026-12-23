@@ -88,7 +88,15 @@ fun PadKey(
             Box(Modifier.height(44.dp * k), contentAlignment = Alignment.Center) {
                 BasicText(
                     digit,
-                    style = IosType.keypadDigit.copy(color = content, fontSize = (if (digit == "*") 44f * k else 36f * k).sp),
+                    style = IosType.keypadDigit.copy(
+                        color = content,
+                        fontSize = (if (digit == "*") 44f * k else 36f * k).sp,
+                        lineHeight = (44f * k).sp,
+                        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                            alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                            trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
+                        ),
+                    ),
                     modifier = if (digit == "*") Modifier.offset(y = 7.dp) else Modifier,
                 )
             }

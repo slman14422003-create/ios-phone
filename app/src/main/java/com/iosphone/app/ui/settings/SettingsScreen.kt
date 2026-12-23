@@ -364,27 +364,7 @@ internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> U
 @Composable
 internal fun IosSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = Ios.colors
-    val x by animateDpAsState(
-        targetValue = if (checked) 20.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
-        label = "switchThumb",
-    )
-    val bg by animateColorAsState(
-        targetValue = if (checked) colors.green else colors.fill,
-        animationSpec = tween(220),
-        label = "switchBg",
-    )
-    Box(
-        Modifier
-            .width(51.dp)
-            .height(31.dp)
-            .pressable(pressedScale = 0.97f) { onChange(!checked) }
-            .clip(CircleShape)
-            .background(bg)
-            .padding(2.dp),
-    ) {
-        Box(Modifier.offset(x = x).size(27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape))
-    }
+    com.iosuite.core.SpringSwitch(checked, onChange, colors.green, colors.fill)
 }
 
 @Composable
