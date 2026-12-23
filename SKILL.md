@@ -89,3 +89,6 @@ description: Progress log for the ios-phone Android project (com.iosphone.app). 
 - Number dropdown keeps a 14dp edge margin (ClampedBelowProvider edgePx) and shows number plus label.
 - mailto uses Uri.fromParts.
 - Not compiled in the sandbox: build in CI and fix any compile error first.
+
+## Round 3
+- core LiquidGlass.liquidRim: inner lensing band, zero-size guard; Contacts detail crash fix is in the Contacts app (see its SKILL.md).
