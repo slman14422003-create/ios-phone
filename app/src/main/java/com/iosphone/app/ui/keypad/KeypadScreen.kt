@@ -259,7 +259,7 @@ fun KeypadScreen(initialNumber: String?) {
                         add(
                             MenuItem(stringResource(R.string.paste)) {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val text = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                                val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
                                 val digits = PhoneFormat.digits(text).take(40)
                                 if (digits.isNotEmpty()) raw = digits
                             },
