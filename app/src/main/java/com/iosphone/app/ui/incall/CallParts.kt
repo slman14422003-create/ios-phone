@@ -1,5 +1,26 @@
 package com.iosphone.app.ui.incall
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.CallMerge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.LayoutDirection
+import com.iosuite.core.Motion
+import com.iosuite.core.elasticPress
+import com.iosuite.core.liquidRim
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -67,9 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.iosphone.app.R
 import com.iosphone.app.data.CallLook
 import com.iosphone.app.ui.common.Avatar
-import com.iosphone.app.ui.common.GlassMenu
 import com.iosphone.app.ui.common.IosIcons
-import com.iosphone.app.ui.common.MenuItem
 import com.iosphone.app.ui.common.PadKey
 import com.iosphone.app.ui.common.pressable
 import com.iosphone.app.ui.theme.IosType
@@ -147,11 +166,14 @@ private fun StatusText(label: String?, connectTime: Long, style: TextStyle) {
 fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, insets: Boolean, modifier: Modifier = Modifier) {
     var moreMenu by remember { mutableStateOf(false) }
     val mode = ui.mode
+    LaunchedEffect(mode, ui.finished) { moreMenu = false }
+    androidx.activity.compose.BackHandler(enabled = moreMenu) { moreMenu = false }
     val ringing = mode == CallMode.Ringing
     Column(
         modifier
             .fillMaxSize()
             .then(if (insets) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)
+            .pointerInput(Unit) { detectTapGestures { moreMenu = false } }
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -163,6 +185,7 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                         Modifier
                             .pressable(pressedScale = 0.96f) { other.onClick() }
                             .background(p.fg.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                            .callGlass(p, RoundedCornerShape(20.dp))
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         BasicText(
@@ -301,8 +324,23 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                             CallAvatar(ui.name, ui.photo, look, p, false)
                             Spacer(Modifier.weight(1f))
                         }
+                        val morph = animateFloatAsState(
+                            if (moreMenu) 1f else 0f,
+                            Motion.smooth(0.34f),
+                            label = "moreMorph",
+                        )
+                        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                         Box(Modifier.alpha(if (ui.finished) 0.4f else 1f)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                Modifier.graphicsLayer {
+                                    val v = morph.value.coerceIn(0f, 1f)
+                                    alpha = 1f - v
+                                    scaleX = 1f - 0.08f * v
+                                    scaleY = 1f - 0.08f * v
+                                },
+                                verticalArrangement = Arrangement.spacedBy(22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                                     CallControl(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.speaker), ui.speakerOn, p, onClick = act.speaker)
                                     // iPhone puts FaceTime here; Android has no equivalent, so this slot is Add Call.
@@ -316,21 +354,13 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
-                                    Box {
-                                        CallControl(Icons.Filled.MoreHoriz, stringResource(R.string.more), moreMenu || ui.onHold, p) { moreMenu = true }
-                                        GlassMenu(
-                                            expanded = moreMenu,
-                                            onDismiss = { moreMenu = false },
-                                            alignment = Alignment.TopStart,
-                                            offsetY = (-90).dp,
-                                            width = 230.dp,
-                                            items = buildList {
-                                                add(MenuItem(stringResource(if (ui.onHold) R.string.resume else R.string.hold)) { act.hold() })
-                                                add(MenuItem(stringResource(R.string.message)) { act.message() })
-                                                if (ui.canMerge) add(MenuItem(stringResource(R.string.merge)) { act.merge() })
-                                            },
-                                        )
-                                    }
+                                    CallControl(
+                                        Icons.Filled.MoreHoriz,
+                                        stringResource(R.string.more),
+                                        ui.onHold,
+                                        p,
+                                        onLongClick = { moreMenu = true },
+                                    ) { moreMenu = true }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         EndButton(p, 76, act.end)
                                         Spacer(Modifier.height(8.dp))
@@ -338,6 +368,25 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                                     }
                                     CallControl(Icons.Filled.Dialpad, stringResource(R.string.keypad), false, p, onClick = act.keypad)
                                 }
+                            }
+                            if (moreMenu) {
+                                Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { moreMenu = false } })
+                            }
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = moreMenu,
+                                modifier = Modifier.align(Alignment.BottomStart),
+                                enter = scaleIn(
+                                    spring(dampingRatio = 0.74f, stiffness = 380f),
+                                    initialScale = 0.24f,
+                                    transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 1f),
+                                ) + fadeIn(tween(140)),
+                                exit = scaleOut(
+                                    Motion.smooth(0.26f),
+                                    targetScale = 0.24f,
+                                    transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 1f),
+                                ) + fadeOut(tween(160)),
+                            ) {
+                                MorePanel(ui, p, act) { moreMenu = false }
                             }
                         }
                         Spacer(Modifier.height(36.dp))
@@ -410,13 +459,15 @@ private fun ActionButton(icon: ImageVector, color: Color, p: CallPalette, sizeDp
             .size(sizeDp.dp)
             .pressable(pressedScale = 0.92f, onClick = onClick)
             .then(if (p.style == 1) Modifier.shadow(14.dp, p.shape, clip = false, ambientColor = color, spotColor = color) else Modifier)
-            .then(if (outline) Modifier.border(2.dp, color, p.shape) else Modifier.background(color, p.shape)),
+            .then(if (outline) Modifier.border(2.dp, color, p.shape) else Modifier.background(color, p.shape))
+            .callGlass(p, p.shape, 0.8f),
         contentAlignment = Alignment.Center,
     ) {
         Image(icon, null, Modifier.size((sizeDp * 0.45f).dp), colorFilter = ColorFilter.tint(if (outline) color else Color.White))
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CallControl(
     icon: ImageVector,
@@ -425,15 +476,32 @@ fun CallControl(
     p: CallPalette,
     enabled: Boolean = true,
     activeTint: Color? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val view = LocalView.current
+    val source = remember { MutableInteractionSource() }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alpha(if (enabled) 1f else 0.4f)) {
         Box(
             Modifier
                 .size(76.dp)
-                .pressable(enabled = enabled, pressedScale = 0.92f, onClick = onClick)
+                .elasticPress(enabled = enabled, swell = 0.09f, stretch = 0.14f, reach = 6.dp)
                 .then(if (p.style == 2 && !active) Modifier.border(1.5.dp, p.fg.copy(alpha = 0.55f), p.shape) else Modifier)
-                .background(if (active) p.ctrlOn else p.ctrl, p.shape),
+                .background(if (active) p.ctrlOn else p.ctrl, p.shape)
+                .callGlass(p, p.shape)
+                .clip(p.shape)
+                .combinedClickable(
+                    interactionSource = source,
+                    indication = null,
+                    enabled = enabled,
+                    onLongClick = onLongClick?.let { action ->
+                        {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            action()
+                        }
+                    },
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -456,7 +524,8 @@ fun SmallAction(icon: ImageVector, label: String, p: CallPalette, onClick: () ->
                 .size(56.dp)
                 .pressable(pressedScale = 0.92f, onClick = onClick)
                 .then(if (p.style == 2) Modifier.border(1.5.dp, p.fg.copy(alpha = 0.55f), p.shape) else Modifier)
-                .background(if (p.style == 2) Color.Transparent else if (p.style == 1) p.accent.copy(alpha = 0.3f) else p.fg.copy(alpha = 0.18f), p.shape),
+                .background(if (p.style == 2) Color.Transparent else if (p.style == 1) p.accent.copy(alpha = 0.3f) else p.fg.copy(alpha = 0.18f), p.shape)
+                .callGlass(p, p.shape),
             contentAlignment = Alignment.Center,
         ) {
             Image(icon, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(p.fg))
@@ -472,5 +541,69 @@ fun BigAction(icon: ImageVector, label: String, color: Color, p: CallPalette, on
         ActionButton(icon, color, p, 80, onClick)
         Spacer(Modifier.height(8.dp))
         BasicText(label, style = IosType.caption.copy(color = p.fg))
+    }
+}
+
+private fun Modifier.callGlass(p: CallPalette, shape: Shape, strength: Float = 1f): Modifier =
+    liquidRim(shape, p.fg == Color.White, strength)
+
+@Composable
+private fun MorePanel(ui: CallUi, p: CallPalette, act: CallActions, onClose: () -> Unit) {
+    val shape = RoundedCornerShape(38.dp)
+    val veil = if (p.fg == Color.White) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.34f)
+    Column(
+        Modifier
+            .width(284.dp)
+            .clip(shape)
+            .background(veil)
+            .background(p.fg.copy(alpha = 0.14f))
+            .callGlass(p, shape)
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        MoreRow(
+            if (ui.onHold) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+            stringResource(if (ui.onHold) R.string.resume else R.string.hold),
+            p,
+            ui.onHold,
+        ) {
+            act.hold()
+            onClose()
+        }
+        MoreRow(IosIcons.Message, stringResource(R.string.message), p) {
+            act.message()
+            onClose()
+        }
+        if (ui.canMerge) {
+            MoreRow(Icons.AutoMirrored.Filled.CallMerge, stringResource(R.string.merge), p) {
+                act.merge()
+                onClose()
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreRow(icon: ImageVector, label: String, p: CallPalette, active: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressable(pressedScale = 0.96f, onClick = onClick)
+            .clip(RoundedCornerShape(30.dp))
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .background(if (active) p.ctrlOn else p.fg.copy(alpha = 0.18f), CircleShape)
+                .callGlass(p, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(icon, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(if (active) p.ctrlOnIcon else p.fg))
+        }
+        Spacer(Modifier.width(16.dp))
+        BasicText(label, style = IosType.headline.copy(color = p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
