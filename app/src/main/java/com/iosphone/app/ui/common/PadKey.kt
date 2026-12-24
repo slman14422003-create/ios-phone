@@ -1,5 +1,8 @@
 package com.iosphone.app.ui.common
 
+import com.iosuite.core.liquidRim
+import androidx.compose.foundation.shape.CircleShape
+import com.iosphone.app.ui.theme.Ios
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -41,6 +44,7 @@ fun PadKey(
     modifier: Modifier = Modifier,
     onPress: () -> Unit,
     onLong: (() -> Unit)? = null,
+    dark: Boolean = Ios.colors.dark,
 ) {
     val level = remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
@@ -76,12 +80,16 @@ fun PadKey(
                     }
                 }
             }
-            .elasticPress(swell = 0.06f, stretch = 0.09f, reach = 5.dp)
+            .elasticPress(swell = 0.12f, stretch = 0.17f, reach = 8.dp)
             .drawBehind {
                 drawCircle(fill)
                 val a = level.floatValue
-                if (a > 0f) drawCircle(pressedFill, alpha = a)
-            },
+                if (a > 0f) {
+                    drawCircle(pressedFill, alpha = a)
+                    drawCircle(Color.White, alpha = a * if (dark) 0.10f else 0.30f)
+                }
+            }
+            .liquidRim(CircleShape, dark, 0.85f),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

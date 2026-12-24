@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.calls
 
+import com.iosuite.core.liquidRim
 import com.iosuite.core.heroTarget as com_heroTarget
 import com.iosphone.app.ui.theme.ltr
 import android.content.Intent
@@ -129,7 +130,7 @@ fun CallDetailScreen(number: String) {
             }
         }
         if (history.isNotEmpty()) {
-            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card).liquidRim(cardShape, colors.dark, 0.6f)) {
                 history.take(30).forEachIndexed { index, e ->
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                         BasicText(Formats.fullDate(e.date), style = IosType.body.copy(color = colors.label))
@@ -149,7 +150,7 @@ fun CallDetailScreen(number: String) {
             }
             Spacer(Modifier.height(12.dp))
         }
-        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
+        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card).liquidRim(cardShape, colors.dark, 0.6f)) {
             ActionRow(stringResource(R.string.create_contact)) { ContactsLink.create(context, number) }
             Hairline()
             ActionRow(stringResource(R.string.add_existing)) { ContactsLink.addToExisting(context, number) }

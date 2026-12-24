@@ -276,6 +276,7 @@ fun CallContent(ui: CallUi, act: CallActions, look: CallLook, p: CallPalette, in
                                             pressedFill = p.padPressed,
                                             content = p.fg,
                                             onPress = { act.digit(digit) },
+                                            dark = true,
                                         )
                                     }
                                 }

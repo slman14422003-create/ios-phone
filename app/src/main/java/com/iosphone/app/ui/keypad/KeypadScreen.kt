@@ -1,5 +1,7 @@
 package com.iosphone.app.ui.keypad
 
+import com.iosuite.core.liquidRim
+import com.iosuite.core.elasticPress
 import com.iosphone.app.ui.common.Motion
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -437,8 +439,10 @@ private fun CallButton(size: Dp, onTap: () -> Unit) {
         modifier = Modifier
             .size(size)
             .pressable(pressedScale = 0.92f, onClick = onTap)
+            .elasticPress(swell = 0.04f, stretch = 0.15f, reach = 7.dp)
             .clip(CircleShape)
-            .background(colors.green),
+            .background(colors.green)
+            .liquidRim(CircleShape, false, 0.55f),
         contentAlignment = Alignment.Center,
     ) {
         Image(
