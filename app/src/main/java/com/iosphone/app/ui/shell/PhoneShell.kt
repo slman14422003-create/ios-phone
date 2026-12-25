@@ -4,8 +4,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -27,7 +25,6 @@ import com.iosuite.core.Tier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.iosphone.app.ui.common.EdgeScrims
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -48,7 +45,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -61,11 +57,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
@@ -78,7 +72,6 @@ import androidx.compose.material.icons.filled.Star
 import com.iosphone.app.data.AppSettings
 import com.iosphone.app.ui.calls.FavoritesScreen
 import com.iosphone.app.ui.common.LocalOpenSearch
-import com.iosphone.app.ui.common.liquidEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -92,6 +85,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -295,9 +298,7 @@ private fun TabPill(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit,
     val scope = rememberCoroutineScope()
     var widthPx by remember { mutableFloatStateOf(0f) }
     val tabPx = widthPx / tabs.size
-    // The pill is positioned in absolute pixels: in RTL index 0 sits on the right, so movement is mirrored.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val dir = if (rtl) -1f else 1f
     val pillX = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
     val currentSelected by rememberUpdatedState(selected)
@@ -318,81 +319,126 @@ private fun TabPill(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit,
     LaunchedEffect(hover) {
         if (dragging) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
-    val grow by animateFloatAsState(
-        targetValue = if (dragging) 1.12f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-        label = "pillGrow",
+    val lift = animateFloatAsState(
+        targetValue = if (dragging) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.66f, stiffness = 420f),
+        label = "lensLift",
     )
     val shownIndex = if (dragging) hover else selected
+    val effect = remember {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) TabLensEffect() else null
+    }
 
-    fun settle() {
+    fun settle(position: Float) {
         dragging = false
-        if (tabPx <= 0f) return
-        val target = (pillX.value / tabPx).roundToInt().coerceIn(0, tabs.lastIndex)
-        if (tabs[target].external) {
+        val target = ((position + tabPx / 2f) / tabPx).toInt().coerceIn(0, tabs.lastIndex)
+        val external = tabs[target].external
+        val rest = if (external) currentSelected else target
+        scope.launch {
+            pillX.animateTo(tabPx * rest, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))
+        }
+        if (external) {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             currentOnExternal(target)
-            scope.launch {
-                pillX.animateTo(tabPx * currentSelected, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium))
-            }
-            return
-        }
-        scope.launch {
-            pillX.animateTo(tabPx * target, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium))
-        }
-        if (target != currentSelected) {
+        } else if (target != currentSelected) {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             currentOnSelect(target)
         }
     }
 
-    GlassBox(
-        CircleShape,
+    val margin = 16.dp
+    val barHeight = 62.dp
+    val restHeight = with(density) { 52.dp.toPx() }
+    val liftHeight = with(density) { 82.dp.toPx() }
+    val inset = with(density) { 5.dp.toPx() }
+    val bend = with(density) { 18.dp.toPx() }
+
+    fun stretch(): Float = 1f + (kotlin.math.abs(pillX.velocity) / (tabPx.coerceAtLeast(1f) * 14f)).coerceAtMost(0.24f)
+    fun lensWidth(l: Float): Float = (tabPx - inset * 2f + (tabPx * 0.16f + inset * 2f) * l) * stretch()
+    fun lensHeight(l: Float): Float = (restHeight + (liftHeight - restHeight) * l) / kotlin.math.sqrt(stretch())
+    fun lensCenter(width: Float): Float {
+        val x = pillX.value + tabPx / 2f
+        return if (rtl) width - x else x
+    }
+
+    Box(
         modifier
-            .height(62.dp)
+            .height(barHeight)
             .onSizeChanged { widthPx = it.width.toFloat() }
             .pointerInput(tabPx, rtl) {
-                detectTapGestures { o ->
-                    if (tabPx > 0f) {
-                        val x = if (rtl) widthPx - o.x else o.x
-                        val i = (x / tabPx).toInt().coerceIn(0, tabs.lastIndex)
-                        if (tabs[i].external) currentOnExternal(i) else currentOnSelect(i)
+                if (tabPx <= 0f) return@pointerInput
+                val maxX = tabPx * tabs.lastIndex
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    fun place(x: Float) = ((if (rtl) size.width - x else x) - tabPx / 2f).coerceIn(0f, maxX)
+                    fun follow(x: Float) {
+                        scope.launch { pillX.animateTo(x, spring(dampingRatio = 0.82f, stiffness = 650f)) }
+                    }
+                    var last = place(down.position.x)
+                    var finished = false
+                    dragging = true
+                    down.consume()
+                    follow(last)
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.isConsumed) break
+                            if (!change.pressed) {
+                                change.consume()
+                                finished = true
+                                break
+                            }
+                            val next = place(change.position.x)
+                            change.consume()
+                            if (next != last) {
+                                last = next
+                                follow(last)
+                            }
+                        }
+                    } finally {
+                        if (finished) {
+                            settle(last)
+                        } else {
+                            dragging = false
+                            follow(tabPx * currentSelected)
+                        }
                     }
                 }
-            }
-            .pointerInput(tabPx, rtl) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragging = true },
-                    onDragEnd = { settle() },
-                    onDragCancel = { settle() },
-                    onHorizontalDrag = { change, dx ->
-                        change.consume()
-                        val maxX = tabPx * tabs.lastIndex
-                        scope.launch { pillX.snapTo((pillX.value + dx * dir).coerceIn(0f, maxX)) }
-                    },
-                )
             },
     ) {
+        GlassBox(CircleShape, Modifier.fillMaxSize()) {}
         if (tabPx > 0f) {
-            val tabWidth = with(density) { tabPx.toDp() }
-            Box(
-                Modifier
-                    // absoluteOffset never mirrors: in RTL the pill starts at the right edge and moves left (negative x).
-                    .absoluteOffset { IntOffset((pillX.value * dir).roundToInt(), 0) }
-                    .width(tabWidth)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        scaleX = grow
-                        scaleY = grow
-                    }
-                    .padding(5.dp)
-                    .clip(CircleShape)
-                    // Transparent glass lens: only a faint tint + hairline, the blurred content shows through.
-                    .background(if (colors.dark) Color.White.copy(alpha = if (dragging) 0.12f else 0.07f) else Color.Black.copy(alpha = if (dragging) 0.08f else 0.05f))
-                    .liquidEdge(CircleShape, 0.7f),
-            )
+            Canvas(Modifier.fillMaxSize()) {
+                val l = lift.value
+                val fade = (1f - l).coerceIn(0f, 1f)
+                if (fade > 0.01f) {
+                    val w = lensWidth(l)
+                    val h = lensHeight(l)
+                    drawRoundRect(
+                        if (colors.dark) Color.White.copy(alpha = 0.10f * fade) else Color.Black.copy(alpha = 0.06f * fade),
+                        Offset(lensCenter(size.width) - w / 2f, size.height / 2f - h / 2f),
+                        Size(w, h),
+                        CornerRadius(h / 2f, h / 2f),
+                    )
+                }
+            }
         }
-        Row(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .requiredHeight(barHeight + margin * 2)
+                .graphicsLayer {
+                    val l = lift.value
+                    renderEffect = if (effect != null && l > 0.01f && tabPx > 0f &&
+                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+                    ) {
+                        effect.build(lensCenter(size.width), size.height / 2f, lensWidth(l) / 2f, lensHeight(l) / 2f, l.coerceIn(0f, 1f), bend)
+                    } else {
+                        null
+                    }
+                }
+                .padding(vertical = margin),
+        ) {
             tabs.forEachIndexed { index, spec ->
                 val active = index == shownIndex
                 val tint by animateColorAsState(
@@ -400,26 +446,22 @@ private fun TabPill(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit,
                     animationSpec = tween(160),
                     label = "tabTint",
                 )
-                val iconScale by animateFloatAsState(
-                    targetValue = if (active) 1.1f else 1f,
-                    animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-                    label = "tabIcon",
-                )
                 Column(
-                    Modifier.weight(1f).fillMaxHeight(),
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics(mergeDescendants = true) {
+                            this.selected = active
+                            onClick {
+                                if (spec.external) currentOnExternal(index) else currentOnSelect(index)
+                                true
+                            }
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Box(Modifier.size(24.dp)) {
-                        Image(
-                            spec.icon,
-                            null,
-                            Modifier.size(24.dp).graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            },
-                            colorFilter = ColorFilter.tint(tint),
-                        )
+                        Image(spec.icon, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(tint))
                         if (spec.id == TAB_RECENTS && unread > 0) {
                             Box(
                                 Modifier
@@ -441,6 +483,12 @@ private fun TabPill(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit,
                     }
                     BasicText(stringResource(spec.label), style = IosType.tabLabel.copy(color = tint))
                 }
+            }
+        }
+        if (tabPx > 0f) {
+            Canvas(Modifier.fillMaxSize()) {
+                val l = lift.value
+                drawTabLens(lensCenter(size.width), size.height / 2f, lensWidth(l), lensHeight(l), l, colors.dark)
             }
         }
     }

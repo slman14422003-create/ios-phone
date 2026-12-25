@@ -292,4 +292,8 @@
     <string name="liquid_glass">Liquid Glass</string>
     <string name="glass_clear">Clear</string>
     <string name="glass_tinted">Tinted</string>
+    <string name="edit_favorites">Edit Favorites</string>
+    <string name="select_items">Select</string>
+    <string name="show_all">Show All</string>
+    <string name="show_less">Show Less</string>
 </resources>

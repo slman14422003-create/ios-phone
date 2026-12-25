@@ -352,6 +352,7 @@ fun GlassMenu(
     width: Dp = 250.dp,
     positionProvider: androidx.compose.ui.window.PopupPositionProvider? = null,
     header: String? = null,
+    leading: Boolean = false,
 ) {
     DisposableEffect(expanded) {
         if (expanded) ScreenBlur.count++
@@ -372,6 +373,7 @@ fun GlassMenu(
     val origin = when {
         positionProvider != null -> TransformOrigin(0.5f, 0.5f)
         alignment == Alignment.BottomCenter -> TransformOrigin(0.5f, 1f)
+        alignment == Alignment.TopStart -> TransformOrigin(if (rtl) 1f else 0f, 0f)
         else -> TransformOrigin(if (rtl) 0f else 1f, 0f)
     }
     val body: @Composable () -> Unit = {
@@ -388,7 +390,7 @@ fun GlassMenu(
                 transformOrigin = origin,
             ),
         ) {
-            Column(Modifier.width(width).menuSurface(RoundedCornerShape(24.dp)).padding(vertical = 8.dp)) {
+            Column(Modifier.width(width).menuSurface(RoundedCornerShape(if (leading) 32.dp else 24.dp)).padding(vertical = 8.dp)) {
                 if (header != null) {
                     BasicText(
                         header,
@@ -403,26 +405,28 @@ fun GlassMenu(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .height(if (leading) 60.dp else 46.dp)
                             .pressable(pressedScale = 0.98f) {
                                 item.onClick()
                                 close()
                             }
-                            .padding(horizontal = 18.dp),
+                            .padding(horizontal = if (leading) 24.dp else 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                            if (item.checked) {
+                            if (leading && item.icon != null) {
+                                Image(item.icon, null, Modifier.size(22.dp), colorFilter = ColorFilter.tint(colors.label))
+                            } else if (item.checked) {
                                 Image(Icons.Filled.Check, null, Modifier.size(18.dp), colorFilter = ColorFilter.tint(colors.label))
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(if (leading) 18.dp else 10.dp))
                         BasicText(
                             item.label,
                             style = IosType.body.copy(color = if (item.destructive) colors.red else colors.label),
                             modifier = Modifier.weight(1f),
                         )
-                        if (item.icon != null) {
+                        if (!leading && item.icon != null) {
                             Image(
                                 item.icon,
                                 null,

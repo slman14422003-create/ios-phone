@@ -6,6 +6,17 @@ import com.iosphone.app.telecom.ContactsLink
 import com.iosphone.app.ui.theme.ltr
 import com.iosphone.app.ui.theme.autoDir
 import android.Manifest
+import android.content.pm.PackageManager
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.core.content.ContextCompat
+import com.iosphone.app.ui.common.initialsOf
+import com.iosuite.core.liquidRim
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -25,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -186,6 +196,10 @@ private fun CallsContent() {
     val unified = AppSettings.recentsLayout == 1
     var filter by rememberSaveable { mutableIntStateOf(FILTER_CALLS) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var editingFavorites by rememberSaveable { mutableStateOf(false) }
+    var allFavorites by rememberSaveable { mutableStateOf(false) }
+    var editMenu by remember { mutableStateOf(false) }
+    val writeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(data.pendingFilter) {
         if (data.pendingFilter >= 0) {
             filter = if (data.pendingFilter == 1) FILTER_MISSED else FILTER_CALLS
@@ -235,6 +249,10 @@ private fun CallsContent() {
     val favoriteRun = rememberFavoriteRunner()
     val favoritePrefs = com.iosuite.core.ContactPrefs.version
     val view = LocalView.current
+    val tileWidth = (LocalConfiguration.current.screenWidthDp.dp - 32.dp - TileGap * 3) / 4
+    val editFavoritesLabel = stringResource(R.string.edit_favorites)
+    val selectLabel = stringResource(R.string.select_items)
+    val settingsLabel = stringResource(R.string.settings_title)
     val notReturnedLabel = stringResource(R.string.not_returned)
     val spamLabel = stringResource(R.string.possible_spam)
     val callActionLabel = stringResource(R.string.call_action)
@@ -270,13 +288,43 @@ private fun CallsContent() {
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                GlassTextButton(
-                    stringResource(if (editing) R.string.done else R.string.edit),
-                    onClick = { editing = !editing },
-                    bold = editing,
-                    accent = colors.tint,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
+                Box(Modifier.align(Alignment.CenterStart)) {
+                    val active = editing || editingFavorites
+                    GlassTextButton(
+                        stringResource(if (active) R.string.done else R.string.edit),
+                        onClick = {
+                            if (active) {
+                                editing = false
+                                editingFavorites = false
+                            } else {
+                                editMenu = true
+                            }
+                        },
+                        bold = active,
+                        accent = if (active) colors.tint else colors.label,
+                    )
+                    GlassMenu(
+                        expanded = editMenu,
+                        onDismiss = { editMenu = false },
+                        items = listOfNotNull(
+                            MenuItem(settingsLabel, icon = Icons.Outlined.Settings) { nav.push(Route.Settings) },
+                            if (unified && favorites.isNotEmpty()) {
+                                MenuItem(editFavoritesLabel, icon = Icons.Outlined.StarOutline) {
+                                    filter = FILTER_CALLS
+                                    editingFavorites = true
+                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                                        writeLauncher.launch(Manifest.permission.WRITE_CONTACTS)
+                                    }
+                                }
+                            } else null,
+                            MenuItem(selectLabel, icon = Icons.Outlined.CheckCircle) { editing = true },
+                        ),
+                        alignment = Alignment.TopStart,
+                        offsetY = 0.dp,
+                        width = 256.dp,
+                        leading = true,
+                    )
+                }
                 if (unified) {
                     BasicText(
                         callsTitle,
@@ -296,14 +344,34 @@ private fun CallsContent() {
         }
         if (unified) {
             if (favorites.isNotEmpty() && filter == FILTER_CALLS) {
-                item(key = "favorites", contentType = "favorites") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+                val expanded = allFavorites || editingFavorites
+                val overflow = favorites.size > FavoriteSlots
+                val shown = if (!overflow || expanded) favorites else favorites.take(FavoriteSlots - 1)
+                val cells: List<Contact?> = if (overflow && !editingFavorites) shown + null else shown
+                itemsIndexed(cells.chunked(4), key = { i, _ -> "favorites$i" }, contentType = { _, _ -> "favorites" }) { _, row ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(TileGap),
                     ) {
-                        items(favorites, key = { it.id }, contentType = { "fav" }) { c ->
-                            FavoriteTile(c, favoritePrefs) { favoriteRun(c) }
+                        for (contact in row) {
+                            if (contact != null) {
+                                FavoriteTile(contact, favoritePrefs, tileWidth, editingFavorites) {
+                                    if (editingFavorites) {
+                                        scope.launch {
+                                            if (unstarContact(context, contact.id)) {
+                                                com.iosuite.core.ContactPrefs.removeFavorite(context, contact.id)
+                                                data.invalidateContacts(contact.id)
+                                            } else {
+                                                writeLauncher.launch(Manifest.permission.WRITE_CONTACTS)
+                                            }
+                                        }
+                                    } else {
+                                        favoriteRun(contact)
+                                    }
+                                }
+                            } else {
+                                MoreFavoritesTile(favorites.drop(FavoriteSlots - 1), expanded, tileWidth) { allFavorites = !allFavorites }
+                            }
                         }
                     }
                 }
@@ -435,25 +503,34 @@ private fun CallsContent() {
     }
 }
 
-/** Big rounded Favorites tile of the Unified layout: photo full bleed, or a soft tile with the avatar in the middle. */
+private val TileGap = 12.dp
+private const val FavoriteSlots = 8
+
+private fun tileFill(dark: Boolean): Color = if (dark) Color(0xFF262628) else Color(0xFFF0F0F3)
+
 @Composable
-private fun FavoriteTile(c: Contact, prefsVersion: Int, onClick: () -> Unit) {
+private fun FavoriteTile(c: Contact, prefsVersion: Int, width: Dp, editing: Boolean, onClick: () -> Unit) {
     val colors = Ios.colors
     val context = LocalContext.current
     val action = remember(c, prefsVersion) { favoriteTarget(context, c).action }
-    Column(Modifier.width(88.dp).pressable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        val shape = RoundedCornerShape(22.dp)
-        if (c.thumbUri != null) {
-            Avatar(c.name, c.thumbUri, 106.dp, Modifier.size(88.dp, 106.dp), shape)
-        } else {
+    val height = width * 1.5f
+    val shape = RoundedCornerShape(22.dp)
+    Column(Modifier.width(width).pressable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(width, height)) {
             Box(
-                Modifier
-                    .size(88.dp, 106.dp)
-                    .clip(shape)
-                    .background(if (colors.dark) Color(0xFF2A2740) else Color(0xFFECE8FA)),
+                Modifier.fillMaxSize().clip(shape).background(tileFill(colors.dark)).liquidRim(shape, colors.dark, 0.5f),
                 contentAlignment = Alignment.Center,
             ) {
-                Avatar(c.name, null, 54.dp)
+                if (c.thumbUri != null) Avatar(c.name, c.photoUri ?: c.thumbUri, width * 0.62f)
+                else InitialsBubble(c.name, width * 0.62f)
+            }
+            if (editing) {
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(5.dp).size(22.dp).clip(CircleShape).background(colors.red),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(Icons.Filled.Remove, null, Modifier.size(15.dp), colorFilter = ColorFilter.tint(Color.White))
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -467,6 +544,56 @@ private fun FavoriteTile(c: Contact, prefsVersion: Int, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@Composable
+private fun InitialsBubble(name: String, size: Dp) {
+    val initials = remember(name) { initialsOf(name) }
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFF605A85), Color(0xFF332E50)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (initials.isEmpty()) {
+            Image(Icons.Filled.Person, null, Modifier.size(size * 0.6f), colorFilter = ColorFilter.tint(Color.White))
+        } else {
+            BasicText(initials, style = TextStyle(color = Color.White, fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.SemiBold))
+        }
+    }
+}
+
+@Composable
+private fun MoreFavoritesTile(rest: List<Contact>, expanded: Boolean, width: Dp, onClick: () -> Unit) {
+    val colors = Ios.colors
+    val height = width * 1.5f
+    val miniWidth = (width - 6.dp) / 2
+    val miniHeight = (height - 6.dp) / 2
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.width(width).pressable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (line in 0..1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (column in 0..1) {
+                        val c = rest.getOrNull(line * 2 + column)
+                        Box(
+                            Modifier.size(miniWidth, miniHeight).clip(shape).background(tileFill(colors.dark)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (c != null) {
+                                if (c.thumbUri != null) Avatar(c.name, c.thumbUri, miniWidth * 0.7f)
+                                else InitialsBubble(c.name, miniWidth * 0.7f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        BasicText(
+            stringResource(if (expanded) R.string.show_less else R.string.show_all),
+            style = IosType.footnote.copy(color = colors.secondaryLabel),
+            maxLines = 1,
+        )
     }
 }
 

@@ -279,4 +279,8 @@
     <string name="liquid_glass">الزجاج السائل</string>
     <string name="glass_clear">شفاف</string>
     <string name="glass_tinted">ملوّن</string>
+    <string name="edit_favorites">تعديل المفضلة</string>
+    <string name="select_items">تحديد</string>
+    <string name="show_all">عرض الكل</string>
+    <string name="show_less">عرض أقل</string>
 </resources>

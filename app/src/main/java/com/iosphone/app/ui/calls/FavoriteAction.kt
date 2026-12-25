@@ -1,6 +1,11 @@
 package com.iosphone.app.ui.calls
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
+import android.provider.ContactsContract
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.material.icons.Icons
@@ -40,6 +45,14 @@ fun favoriteIcon(action: String): ImageVector = when (action) {
 }
 
 fun isFavorite(c: Contact): Boolean = c.starred && (c.phones.isNotEmpty() || c.emails.isNotEmpty())
+
+suspend fun unstarContact(context: Context, id: Long): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val values = ContentValues().apply { put(ContactsContract.Contacts.STARRED, 0) }
+        val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
+        context.contentResolver.update(uri, values, null, null) > 0
+    }.getOrDefault(false)
+}
 
 @Composable
 fun rememberFavoriteRunner(): (Contact) -> Unit {
